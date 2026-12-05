@@ -1,0 +1,32 @@
+{
+  "environment": "Node 24 sandbox; in-process synthetic fixtures; not browser responsiveness or client corpus",
+  "records": [
+    {
+      "name": "short",
+      "utf16": 30,
+      "runs": 20,
+      "medianMs": 0.6436160000000086,
+      "p95Ms": 2.9158689999999865,
+      "maxMs": 3.1018270000000143,
+      "compileMs": 0.08389199999999164
+    },
+    {
+      "name": "punctuated",
+      "utf16": 20000,
+      "runs": 20,
+      "medianMs": 135.73434700000007,
+      "p95Ms": 170.46792700000015,
+      "maxMs": 195.34312699999998,
+      "compileMs": 0.14572800000041752
+    },
+    {
+      "name": "unbroken",
+      "utf16": 20000,
+      "runs": 20,
+      "medianMs": 0.4003579999998692,
+      "p95Ms": 0.6708260000000337,
+      "maxMs": 0.6872039999998378,
+      "compileMs": 0.02690600000005361
+    }
+  ]
+}

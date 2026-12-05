@@ -1,0 +1,15 @@
+import {readFileSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const checks=[];
+const check=(name,fn)=>{fn();checks.push({name,result:'PASS',type:'static/build assertion, not a penetration test'});};
+const renderer=readFileSync('src/ui/public-site.ts','utf8'),routes=readFileSync('src/ui/public-content.ts','utf8'),hosting=readFileSync('netlify.toml','utf8');
+check('New renderer has no HTML execution sink or dynamic code execution',()=>assert(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(renderer)));
+check('Internal navigation is origin-checked and preserves standard modified clicks',()=>{for(const text of ['url.origin!==location.origin','event.metaKey','event.ctrlKey','event.shiftKey','event.altKey',"window.addEventListener('popstate',pop)"])assert(renderer.includes(text));});
+check('Untrusted URL is not decoded or reflected; resolver has no regex repetition',()=>{assert(!routes.includes('decodeURIComponent'));assert(routes.includes('path.charCodeAt(end-1)===47'));assert(!/node\([^;]*location\.(?:pathname|search|hash)/.test(renderer));});
+check('New public UI has no network/storage API or password form',()=>assert(!/fetch\(|XMLHttpRequest|localStorage|sessionStorage|indexedDB|type=.password/.test(renderer+routes)));
+check('Static hosting example specifies security headers',()=>{for(const name of ['X-Content-Type-Options','Referrer-Policy','Permissions-Policy','Content-Security-Policy',"frame-ancestors 'none'",'X-Frame-Options'])assert(hosting.includes(name));});
+check('Known pages have explicit rewrites; unknown path retains HTTP 404',()=>{for(const path of ['/about','/privacy','/terms','/help'])assert(hosting.includes(`from = "${path}"`));assert(hosting.includes('status = 404'));});
+check('Judging 404 document exists with module boot and matching CSP',()=>{assert(existsSync('dist/404.html'));assert.equal(readFileSync('dist/404.html','utf8'),readFileSync('dist/index.html','utf8'));assert(readFileSync('dist/index.html','utf8').includes("object-src 'none'"));});
+check('Judging build still excludes optional local model assets',()=>assert(!existsSync('dist/local')));
+const result={scope:'New public-site code and generated judging artifact only. Regex/source checks are not formal dataflow proof or vulnerability scanning.',checks,notVerified:['Dependency advisory database (no network audit performed)','Authentication/session/database security (deferred; no endpoints)','Server/CDN rate limiting and bot controls (no backend selected)','Deployed response headers/404 behavior/TLS','Full app penetration test or real screen reader']};
+mkdirSync('evidence/public-site',{recursive:true});writeFileSync('evidence/public-site/security-checks.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));

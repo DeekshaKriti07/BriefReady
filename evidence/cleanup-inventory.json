@@ -1,0 +1,34 @@
+{
+  "edition": "core-only",
+  "runtime_dependencies_removed": [
+    "fflate",
+    "mammoth",
+    "pdfjs-dist",
+    "tesseract.js",
+    "tesseract.js-core",
+    "three",
+    "vosk-browser"
+  ],
+  "development_dependencies_removed": [
+    "@types/three"
+  ],
+  "retained_runtime_dependencies": [
+    "@codemirror/state",
+    "@codemirror/view",
+    "codemirror",
+    "comlink",
+    "zod"
+  ],
+  "removed_groups": [
+    "src/studio",
+    "studio-entry.ts",
+    "old ui/shell.ts",
+    "old src/style.css",
+    "optional studio tests",
+    "old manual harnesses and design scripts",
+    "decorative media/models/OCR/PDF/speech assets",
+    "unused font families",
+    "historical reports and duplicated QA/build output"
+  ],
+  "original_project_preserved": true
+}

@@ -1,0 +1,92 @@
+[
+  {
+    "package": "@codemirror/autocomplete@6.20.4",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@codemirror/commands@6.11.2",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@codemirror/language@6.13.1",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@codemirror/lint@6.9.8",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@codemirror/search@6.7.3",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@codemirror/state@6.7.6",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@codemirror/streamparser@6.0.0",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@codemirror/view@6.44.2",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@lezer/common@1.5.7",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@lezer/highlight@1.2.5",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@lezer/lr@1.4.13",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "@marijn/find-cluster-break@1.0.4",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "codemirror@6.0.2",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "comlink@4.4.2",
+    "declaredLicense": "Apache-2.0",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "crelt@1.0.7",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "style-mod@4.1.5",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "w3c-keyname@2.2.8",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  },
+  {
+    "package": "zod@4.6.7",
+    "declaredLicense": "MIT",
+    "noticeSource": "LICENSE"
+  }
+]

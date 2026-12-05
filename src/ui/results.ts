@@ -1,0 +1,102 @@
+import type { Analysis } from '../engine/analyze';
+import type { Diagnostic, PatchOutput } from '../contract/schemas';
+import { detail, get, node } from './dom';
+import {buildBriefText,formatQuestions} from './exports';
+import {verifiedDiagnostics} from '../engine/verify';
+const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
+const status={ok:{label:'Confirmed',icon:'✓',className:'confirmed'},warning:{label:'Unclear',icon:'~',className:'unclear'},error:{label:'Missing',icon:'!',className:'missing'}};
+
+function diagnosticRow(d:Diagnostic,source:string,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void):HTMLElement{
+  const row=node('article',`diagnostic diagnostic-${d.status}`);row.id=`finding-${d.id}`;row.tabIndex=-1;const s=status[d.status];
+  const top=node('div','diagnostic-top');const badge=node('span',`diagnostic-badge ${s.className}`,`${s.icon} ${s.label}`);
+  top.append(badge,node('span','rule-id',d.ruleId),node('h4','',d.slot?labels[d.slot]??d.slot:'Human read needed'));row.append(top);
+  if(d.quote){
+    const q=node('blockquote','source-quote',`“${d.quote.text}”`);
+    const position=node('button','position-button',`[${d.quote.start}, ${d.quote.end}) ↗`);position.type='button';position.setAttribute('aria-label',`Select source: ${d.quote.text}, position ${d.quote.start} to ${d.quote.end}; [${d.quote.start}, ${d.quote.end}) ↗`);position.addEventListener('click',()=>{if(d.quote)select(d.quote.start,d.quote.end);});
+    row.append(q,position);
+  }else row.append(node('p','missing-description',`${d.slot?labels[d.slot]??d.slot:'Detail'} has not been stated. To be confirmed.`));
+  for(const line of d.trace){const match=line.match(/at \[(\d+), (\d+)\)/);if(match){const start=Number(match[1]),end=Number(match[2]);if(start>=0&&end>start&&end<=source.length){row.append(node('blockquote','source-quote',`Related wording: “${source.slice(start,end)}” [${start}, ${end})`));}}}
+  row.append(detail('Why this was flagged',d.trace));
+  if(d.ruleId==='BR-000'){
+    const label=node('label','read-ack');const input=node('input');input.type='checkbox';input.dataset.diagnosticId=d.id;input.checked=Boolean(d.readByYou);input.disabled=!onRead;
+    input.addEventListener('change',()=>onRead?.(d.id,input.checked));
+    label.append(input,node('span','',`Read by you · source [${d.quote?.start}, ${d.quote?.end})`));
+    row.append(label,node('p','human-note','A human-read acknowledgement removes only this residue blocker. It never confirms a fact or settles a decision.'));
+  }
+  return row;
+}
+
+function renderReadiness(r:Analysis):void{
+  const host=get('#readiness');host.replaceChildren();
+  const banner=node('div',`readiness-banner ${r.gate==='READY'?'ready':'blocked'}`);
+  const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate));
+  const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} decisions settled`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
+  const meter=node('div','readiness-meter');meter.append(node('strong','percent',`${r.percent}%`),node('span','','equal-weight orientation only'));
+  banner.append(gate,summary,meter);host.append(banner);
+  const decisions=node('div','decision-strip');
+  for(const field of r.brief.fields){const settled=field.status==='settled';decisions.append(node('span',settled?'decision settled':'decision unresolved',`${settled?'✓':'○'} ${labels[field.slot]??field.slot}`));}
+  host.append(decisions,node('p','gate-note','The blocker list decides the gate—not the percentage. READY does not mean feasible, estimated, approved or complete.'));
+  if(r.blockers.length)host.append(detail(`View ${r.blockers.length} blockers`,r.blockers.map(id=>{const d=r.diagnostics.find(d=>d.id===id);return labels[id]??(d?.quote?`Human read needed: “${d.quote.text}” [${d.quote.start}, ${d.quote.end})`:id);})));
+
+}
+
+function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void):void{
+  const host=get('#panel-review');host.replaceChildren();
+  const heading=node('div','panel-heading');heading.append(node('h3','','What the request tells us'),node('span','panel-subtitle',`${r.diagnostics.filter(d=>d.status==='ok').length} confirmed · ${r.diagnostics.filter(d=>d.status==='warning').length} unclear · ${r.diagnostics.filter(d=>d.status==='error').length} missing`));host.append(heading);
+  for(const d of verifiedDiagnostics(r.source,r.diagnostics))host.append(diagnosticRow(d,r.source,select,onRead));
+}
+
+async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement):Promise<void>{
+  try{await navigator.clipboard.writeText(textarea.value);feedback.textContent='Copied to clipboard.';}
+  catch{textarea.focus();textarea.select();feedback.textContent='Copy permission unavailable. Text selected; press Ctrl+C or Command+C.';}
+}
+function renderBrief(r:Analysis):void{
+  const host=get('#panel-brief');host.replaceChildren();
+  const heading=node('div','panel-heading');heading.append(node('h3','','Your source-bound draft'),node('span','panel-subtitle','Quotes, blanks & unresolved context'));host.append(heading);
+  host.append(node('p','brief-note','Field values use verified source quotes or To be confirmed. Labelled advisory context is not confirmed scope. You may edit the copy below; your edits do not change engine evidence, readiness or the gate.'));
+  const label=node('label','brief-label','EDITABLE BRIEF');label.htmlFor='brief-text';
+  const textarea=node('textarea','brief-text');textarea.id='brief-text';textarea.value=buildBriefText(r);textarea.rows=15;
+  const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');
+  const copyButton=node('button','','Copy brief ↗');copyButton.type='button';copyButton.addEventListener('click',()=>{void copy(textarea,feedback);});
+  const editTag=node('p','manual-edit-note','Generated from verified source quotes; annotations remain unresolved.');editTag.id='brief-edit-status';editTag.setAttribute('role','status');textarea.addEventListener('input',()=>{editTag.textContent='Filled by you · manual edits do not alter the original, evidence or readiness.';textarea.dataset.edited='true';});
+  const area=node('div','brief-area');area.append(label,textarea,editTag,copyButton,feedback);host.append(area);
+  const sources=detail('Evidence behind this draft',r.brief.fields.map(f=>`${labels[f.slot]??f.slot}: ${f.status==='settled'?f.evidenceIds.join(', '):'To be confirmed'}`));host.append(sources);
+}
+function renderQuestions(r:Analysis):void{
+  const host=get('#panel-questions');host.replaceChildren();
+  const heading=node('div','panel-heading');heading.append(node('h3','','Ask the important things first'),node('span','panel-subtitle','Top 5 by priority'));host.append(heading);
+  const formula=detail('Visible ranking formula: Priority = 10×S + 3×T + 2×D',['S = severity: Missing/error 2; Unclear/warning 1.','T = slot weight, 1–3, declared in the rule pack.','D = number of emitted diagnostics dependent on this decision.','Ties go to the lower rule ID. Style is advisory and never blocks READY.']);formula.open=true;host.append(formula);
+  const list=node('ol','question-list');
+  r.questions.forEach((q,i)=>{
+    const item=node('li','question');if(i>=5)item.hidden=true;
+    const head=node('div','question-heading');head.append(node('span','question-number',String(i+1).padStart(2,'0')),node('h4','',q.text),node('span','priority',String(q.priority)));
+    item.append(head,node('p','question-formula',`${q.ruleId} · ${10}×${q.severity} + 3×${q.weight} + 2×${q.dependents} = ${q.priority}${q.slot==='style'?' · Advisory, non-blocking':''}`));list.append(item);
+  });host.append(list);
+  if(r.questions.length>5){const show=node('button','secondary-button',`Show all ${r.questions.length} questions`);show.type='button';show.setAttribute('aria-expanded','false');show.addEventListener('click',()=>{const expanded=show.getAttribute('aria-expanded')==='true';Array.from(list.children).forEach((child,i)=>{(child as HTMLElement).hidden=!expanded?false:i>=5;});show.setAttribute('aria-expanded',String(!expanded));show.textContent=expanded?`Show all ${r.questions.length} questions`:'Show top 5 only';});host.append(show);}
+  if(r.questions.length){const area=node('div','question-export');const label=node('label','field-label','TOP FIVE · COPYABLE QUESTIONS');label.htmlFor='question-copy-text';const text=node('textarea');text.id='question-copy-text';text.readOnly=true;text.value=formatQuestions(r,'chat');text.rows=7;const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');const actions=node('div','question-copy-actions');for(const [format,title] of [['chat','Copy as chat'],['markdown','Copy Markdown'],['text','Copy plain text']] as const){const button=node('button','secondary-button',title);button.type='button';button.id=`copy-questions-${format}`;button.addEventListener('click',()=>{text.value=formatQuestions(r,format);void copy(text,feedback);});actions.append(button);}area.append(label,text,actions,feedback);host.append(area);}
+  if(!r.questions.length)host.append(node('p','brief-note','No unanswered configured decision questions. Check any human-read blockers separately.'));
+}
+export function renderResults(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,preserveDraft=false):void{
+  const wasEdited=preserveDraft&&document.querySelector<HTMLTextAreaElement>('#brief-text')?.dataset.edited==='true';
+  const draft=preserveDraft?document.querySelector<HTMLTextAreaElement>('#brief-text')?.value:undefined;
+  get('#results').hidden=false;get('#stale-note').hidden=true;
+  get('#review-count').textContent=String(r.diagnostics.length);get('#question-count').textContent=String(r.questions.length);
+  renderReadiness(r);renderReview(r,select,onRead);renderBrief(r);renderQuestions(r);
+  if(draft!==undefined){const textarea=get<HTMLTextAreaElement>('#brief-text');if(textarea.value!==draft||wasEdited){textarea.value=draft;textarea.dispatchEvent(new Event('input'));}}
+  const ignored=get('#ignored');ignored.replaceChildren();
+  const details=detail(`Ignored · ${r.ignored.length} spans`,r.ignored.length?r.ignored.map(s=>`“${s.text}” [${s.start}, ${s.end}) — greeting or politeness`):['No greetings or politeness spans were ignored. Grammatical filler tokens are excluded from residue, not treated as client evidence.']);ignored.append(details);
+}
+
+export function renderPatchSummary(p:PatchOutput):void{
+  const host=get('#patch-summary');host.replaceChildren();host.hidden=false;
+  const before=Math.round(100*p.beforeSettled/p.total),after=p.analysis.percent;
+  const top=node('div','patch-summary-top');
+  const title=node('div');title.append(node('span','eyebrow','REPLY APPLIED'),node('h3','',`${before}% → ${after}%`));
+  top.append(title,node('span','delta-badge',`${p.deltaPoints>=0?'+':''}${p.deltaPoints} points`));host.append(top);
+  host.append(node('p','',`${p.beforeSettled} → ${p.afterSettled} of ${p.total} decisions settled. Original source preserved; combined source: ${p.source.length.toLocaleString('en-US')} characters.`));
+  const fields=node('div','patch-fields');
+  for(const change of p.fieldChanges){const row=node('div','patch-field');row.append(node('strong','',labels[change.slot]??change.slot),node('span','',`${change.before.value} → ${change.after.value}`));fields.append(row);}
+  if(!p.fieldChanges.length)fields.append(node('p','','No decision field changed. Review any new human-read blockers.'));
+  host.append(fields,detail(`Every diagnostic change · ${p.added.length} added, ${p.removed.length} removed, ${p.changed.length} updated`,p.explanations.map(e=>`${e.diagnosticId}: ${e.reason}`)));
+  host.append(node('p','patch-footnote','Questions and checklist are rebuilt from the updated evidence; priorities are recalculated using the same pack weights and dependency formula. Readiness is orientation only.'));
+}

@@ -1,0 +1,14 @@
+{
+  "scope": "Static import and worker-URL reachability, plus runtime manifest comparison; not unused CSS selector analysis",
+  "reachableSourceFiles": 32,
+  "orphanSourceFiles": [],
+  "runtimePackages": [
+    "@codemirror/state",
+    "@codemirror/view",
+    "codemirror",
+    "comlink",
+    "zod"
+  ],
+  "runtimeDependenciesAllUsed": true,
+  "legacyGroupsAbsent": true
+}

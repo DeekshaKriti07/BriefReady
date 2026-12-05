@@ -1,0 +1,6 @@
+{
+  "method": "Reachability prune of existing exact locked versions/integrity hashes; retain all dependency and optionalDependency edges, including cross-platform packages; no version changes",
+  "old_application_snapshots": 169,
+  "new_application_snapshots": 109,
+  "removed_application_snapshots": 60
+}

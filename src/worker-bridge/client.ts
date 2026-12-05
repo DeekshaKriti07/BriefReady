@@ -1,0 +1,30 @@
+import { releaseProxy, wrap } from 'comlink';
+import type { Remote } from 'comlink';
+import type { Analysis, AnalyzeOptions } from '../engine/analyze';
+import type { WorkerAPI } from './worker';
+import { PatchInputSchema, ReviewInputSchema } from '../contract/schemas';
+import type { PatchInput, PatchOutput } from '../contract/schemas';
+import { WorkerWatchdog } from './watchdog';
+
+export class EngineClient {
+  private readonly watchdog:WorkerWatchdog<Remote<WorkerAPI>>;
+  constructor(){
+    this.watchdog=new WorkerWatchdog(()=>{
+      const worker=new Worker(new URL('./worker.ts',import.meta.url),{type:'module',name:'briefready-rules'});
+      const api=wrap<WorkerAPI>(worker);
+      const failed=()=>this.watchdog.restart(new Error('The local worker failed. Your text is unchanged; retry to start a replacement.'),false);
+      worker.addEventListener('error',failed);worker.addEventListener('messageerror',failed);
+      return {api,release:()=>api[releaseProxy](),terminate:()=>{worker.removeEventListener('error',failed);worker.removeEventListener('messageerror',failed);worker.terminate();}};
+    });
+  }
+  ready():Promise<boolean>{return this.watchdog.run(api=>api.ping());}
+  analyze(source:string,options:AnalyzeOptions={},readByYouIds:string[]=[]):Promise<Analysis>{
+    const request=ReviewInputSchema.parse({source,options,readByYouIds});
+    return this.watchdog.run(api=>api.analyze(request.source,request.options,request.readByYouIds));
+  }
+  patch(input:PatchInput):Promise<PatchOutput>{
+    const request=PatchInputSchema.parse(input);
+    return this.watchdog.run(api=>api.patch(request));
+  }
+  dispose():void{this.watchdog.dispose();}
+}

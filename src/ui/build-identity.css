@@ -1,0 +1,6 @@
+.build-identity{position:fixed;inset:0 0 auto;z-index:1200;box-sizing:border-box;min-height:44px;padding:8px 12px;display:flex;align-items:center;justify-content:center;text-align:center;font:600 12px/1.4 Arial,sans-serif;letter-spacing:.04em;background:#f4f0e8;color:#24364b;border-bottom:1px solid #d5cfc3}
+body[data-build-target]{padding-top:44px}
+body[data-build-target] .skip:focus{top:52px!important}
+body[data-build-target] #results{scroll-margin-top:60px}
+html{scroll-padding-top:56px}
+@media print{.build-identity{position:static}body[data-build-target]{padding-top:0}}

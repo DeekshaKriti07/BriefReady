@@ -1,0 +1,10 @@
+BROKEN PACK REJECTED
+slots: Invalid input: expected array, received undefined
+rules.0.pattern.type: Invalid discriminator value. Expected 'phrase' | 'number+noun' | 'list' | 'date'
+rules.0.status: Invalid option: expected one of "ok"|"warning"|"error"
+rules.0.blocking: Invalid input: expected boolean, received undefined
+ignored: Invalid input: expected array, received undefined
+hedges: Invalid input: expected array, received undefined
+negations: Invalid input: expected array, received undefined
+settings: Invalid input: expected object, received undefined
+<root>: Unrecognized key: "decisions"
