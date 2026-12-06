@@ -71,19 +71,75 @@ export const AnalyzeOptionsSchema = z.strictObject({
   declaredContentOwner: z.boolean().optional(),
   referenceDate: z.iso.date().optional(),
 });
+function validateAnalysisInvariants(
+  data: {
+    source: string;
+    diagnostics: z.infer<typeof DiagnosticSchema>[];
+    ignored: z.infer<typeof QuoteSchema>[];
+    brief: z.infer<typeof BriefSchema>;
+    settled: number;
+    total: number;
+    percent: number;
+    gate: 'READY' | 'BLOCKED';
+    blockers: string[];
+  },
+  ctx: z.RefinementCtx,
+  settledPath: (string | number)[],
+  gatePath: (string | number)[],
+): void {
+  const spans = [...data.diagnostics.flatMap(d => d.quote ? [d.quote] : []), ...data.ignored];
+  if (spans.some(q => data.source.slice(q.start, q.end) !== q.text || q.end > data.source.length))
+    ctx.addIssue({ code: 'custom', path: ['diagnostics'], message: 'Every quote must equal its exact source substring' });
+  if (data.total !== data.brief.fields.length || data.settled !== data.brief.fields.filter(f => f.status === 'settled').length || data.percent !== Math.round(100 * data.settled / data.total))
+    ctx.addIssue({ code: 'custom', path: settledPath, message: 'Readiness must reflect settled brief decisions' });
+  if ((data.gate === 'READY') !== (data.blockers.length === 0))
+    ctx.addIssue({ code: 'custom', path: gatePath, message: 'Gate must agree with blocker list' });
+}
+
 export const AnalysisSchema = z.strictObject({
   source: SourceText, packId: z.enum(['website', 'general']), diagnostics: z.array(DiagnosticSchema),
   ignored: z.array(QuoteSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
   settled: Count, total: z.number().int().positive(), percent: z.number().int().min(0).max(100),
   blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
-}).superRefine((result, ctx) => {
-  const spans = [...result.diagnostics.flatMap(d => d.quote ? [d.quote] : []), ...result.ignored];
-  if (spans.some(q => result.source.slice(q.start, q.end) !== q.text || q.end > result.source.length))
-    ctx.addIssue({ code: 'custom', path: ['diagnostics'], message: 'Every quote must equal its exact source substring' });
-  if (result.total !== result.brief.fields.length || result.settled !== result.brief.fields.filter(f => f.status === 'settled').length || result.percent !== Math.round(100 * result.settled / result.total))
-    ctx.addIssue({ code: 'custom', path: ['settled'], message: 'Readiness must reflect settled brief decisions' });
-  if ((result.gate === 'READY') !== (result.blockers.length === 0))
-    ctx.addIssue({ code: 'custom', path: ['gate'], message: 'Gate must agree with blocker list' });
+}).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
+
+export const ReadinessSchema = z.strictObject({
+  settled: Count,
+  total: z.number().int().positive(),
+  percent: z.number().int().min(0).max(100),
+  gate: z.enum(['READY', 'BLOCKED']),
+});
+
+export const JsonExportSchema = z.strictObject({
+  schemaVersion: z.literal('1.0.0'),
+  packId: z.enum(['website', 'general']),
+  source: SourceText,
+  readiness: ReadinessSchema,
+  blockers: z.array(Id),
+  brief: BriefSchema,
+  diagnostics: z.array(DiagnosticSchema),
+  ignored: z.array(QuoteSchema),
+  questions: z.array(QuestionSchema),
+}).superRefine((data, ctx) => {
+  validateAnalysisInvariants({ ...data, ...data.readiness }, ctx, ['readiness', 'settled'], ['readiness', 'gate']);
+  const byId = new Map(data.diagnostics.map(d => [d.id, d]));
+  for (const [index, field] of data.brief.fields.entries()) {
+    if (field.status !== 'settled') continue;
+    const valid = field.evidenceIds.every(id => {
+      const d = byId.get(id);
+      return d?.status === 'ok' && d.slot === field.slot && d.quote?.text === field.value;
+    });
+    if (!valid)
+      ctx.addIssue({ code: 'custom', path: ['brief', 'fields', index, 'evidenceIds'], message: 'Settled brief field must match verified ok diagnostic evidence' });
+  }
+  for (const [index, item] of data.brief.checklist.entries()) {
+    const valid = item.evidenceIds.every(id => {
+      const d = byId.get(id);
+      return d?.status === 'ok' && d.quote?.text === item.text;
+    });
+    if (!valid)
+      ctx.addIssue({ code: 'custom', path: ['brief', 'checklist', index, 'evidenceIds'], message: 'Checklist item must match verified ok diagnostic evidence' });
+  }
 });
 export const ReviewInputSchema = z.strictObject({
   source: SourceText, options: AnalyzeOptionsSchema.default({}), readByYouIds: z.array(Id).max(20000).default([]),
@@ -133,3 +189,4 @@ export type Pack = z.infer<typeof PackSchema>;
 export type Brief = z.infer<typeof BriefSchema>;
 export type Question = z.infer<typeof QuestionSchema>;
 export type PatchResult = z.infer<typeof PatchResultSchema>;
+export type JsonExport = z.infer<typeof JsonExportSchema>;

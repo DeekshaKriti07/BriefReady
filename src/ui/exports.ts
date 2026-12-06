@@ -1,4 +1,5 @@
-import type {Analysis} from '../contract/schemas';
+import {AnalysisSchema,JsonExportSchema} from '../contract/schemas';
+import type {Analysis,JsonExport} from '../contract/schemas';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated'};
 /** View-only annotations: never promoted into contract fields, evidence or readiness. */
 export function buildBriefText(r:Analysis):string{
@@ -16,4 +17,22 @@ export function formatQuestions(r:Analysis,format:'chat'|'markdown'|'text'):stri
  const lines=r.questions.slice(0,5).map((q,i)=>`${i+1}. ${q.text}`).join('\n');
  if(!lines)return 'No unanswered configured decision questions. Review any human-read blockers separately.';
  return (format==='chat'?'To clarify your request:\n\n':format==='markdown'?'## Clarification questions\n\n':'')+lines;
+}
+/** Builds a deterministic, Zod-validated export from the original verified analysis only. */
+export function buildJsonExport(r:Analysis):JsonExport{
+ const validated=AnalysisSchema.parse(r);
+ return JsonExportSchema.parse({
+  schemaVersion:'1.0.0',
+  packId:validated.packId,
+  source:validated.source,
+  readiness:{settled:validated.settled,total:validated.total,percent:validated.percent,gate:validated.gate},
+  blockers:validated.blockers,
+  brief:validated.brief,
+  diagnostics:validated.diagnostics,
+  ignored:validated.ignored,
+  questions:validated.questions,
+ });
+}
+export function formatAnalysisJson(r:Analysis):string{
+ return `${JSON.stringify(buildJsonExport(r),null,2)}\n`;
 }

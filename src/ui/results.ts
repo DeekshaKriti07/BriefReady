@@ -1,7 +1,7 @@
 import type { Analysis } from '../engine/analyze';
 import type { Diagnostic, PatchOutput } from '../contract/schemas';
 import { detail, get, node } from './dom';
-import {buildBriefText,formatQuestions} from './exports';
+import {buildBriefText,formatAnalysisJson,formatQuestions} from './exports';
 import {verifiedDiagnostics} from '../engine/verify';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 const status={ok:{label:'Confirmed',icon:'✓',className:'confirmed'},warning:{label:'Unclear',icon:'~',className:'unclear'},error:{label:'Missing',icon:'!',className:'missing'}};
@@ -50,6 +50,19 @@ async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement):Promise<v
   try{await navigator.clipboard.writeText(textarea.value);feedback.textContent='Copied to clipboard.';}
   catch{textarea.focus();textarea.select();feedback.textContent='Copy permission unavailable. Text selected; press Ctrl+C or Command+C.';}
 }
+function downloadJson(r:Analysis,feedback:HTMLElement):void{
+  try{
+    const json=formatAnalysisJson(r);
+    const blob=new Blob([json],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const anchor=node('a');anchor.href=url;anchor.download='briefready-analysis.json';anchor.hidden=true;
+    document.body.append(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    feedback.textContent='Downloaded briefready-analysis.json (verified analysis only).';
+  }catch{
+    feedback.textContent='Could not export analysis JSON.';
+  }
+}
 function renderBrief(r:Analysis):void{
   const host=get('#panel-brief');host.replaceChildren();
   const heading=node('div','panel-heading');heading.append(node('h3','','Your source-bound draft'),node('span','panel-subtitle','Quotes, blanks & unresolved context'));host.append(heading);
@@ -58,8 +71,10 @@ function renderBrief(r:Analysis):void{
   const textarea=node('textarea','brief-text');textarea.id='brief-text';textarea.value=buildBriefText(r);textarea.rows=15;
   const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');
   const copyButton=node('button','','Copy brief ↗');copyButton.type='button';copyButton.addEventListener('click',()=>{void copy(textarea,feedback);});
+  const downloadButton=node('button','secondary-button','Download JSON');downloadButton.type='button';downloadButton.id='download-json';downloadButton.addEventListener('click',()=>{downloadJson(r,feedback);});
+  const actions=node('div','question-copy-actions');actions.append(copyButton,downloadButton);
   const editTag=node('p','manual-edit-note','Generated from verified source quotes; annotations remain unresolved.');editTag.id='brief-edit-status';editTag.setAttribute('role','status');textarea.addEventListener('input',()=>{editTag.textContent='Filled by you · manual edits do not alter the original, evidence or readiness.';textarea.dataset.edited='true';});
-  const area=node('div','brief-area');area.append(label,textarea,editTag,copyButton,feedback);host.append(area);
+  const area=node('div','brief-area');area.append(label,textarea,editTag,actions,feedback);host.append(area);
   const sources=detail('Evidence behind this draft',r.brief.fields.map(f=>`${labels[f.slot]??f.slot}: ${f.status==='settled'?f.evidenceIds.join(', '):'To be confirmed'}`));host.append(sources);
 }
 function renderQuestions(r:Analysis):void{
