@@ -1,6 +1,6 @@
 import { EngineClient } from '../worker-bridge/client';
 import type { Analysis,AnalyzeOptions,PatchInput,PatchOutput } from '../contract/schemas';
-import { extractTextFile } from '../extract/text';
+import { extractFile } from '../extract/extract';
 import { createEditor } from './editor';
 import { get } from './dom';
 import { renderResults,renderPatchSummary } from './results';
@@ -54,14 +54,18 @@ export function startApp(shell:string):void{
   fileInput.addEventListener('change',()=>{void loadSelectedFile();});
   async function loadSelectedFile():Promise<void>{
     const file=fileInput.files?.[0];fileInput.value='';if(!file||busy)return;
+    loadFileButton.disabled=true;get('#live-status').textContent=`Reading ${file.name} locally…`;
     try{
-      const extracted=await extractTextFile(file);if(busy)return;
+      const extracted=await extractFile(file);if(busy)return;
       get('#error').hidden=true;editor.set(extracted.text);editor.focus();
       const canonical=editor.text();
       const normalizedNote=canonical!==extracted.text?'; line endings normalized to LF for editor offsets':'';
-      get('#live-status').textContent=`Loaded ${extracted.filename} (${extracted.format.toUpperCase()}, ${canonical.length.toLocaleString('en-US')} characters${normalizedNote}). Choose Clarify request to run local rules.`;
+      const warningNote=extracted.warnings.length?` Extraction warnings: ${extracted.warnings.join(' ')}`:'';
+      get('#live-status').textContent=`Loaded ${extracted.filename} (${extracted.format.toUpperCase()}, ${canonical.length.toLocaleString('en-US')} characters${normalizedNote}). Choose Clarify request to run local rules.${warningNote}`;
     }catch(error){
       showError('#error',error);get('#live-status').textContent='File was not loaded. Your current request is unchanged.';
+    }finally{
+      loadFileButton.disabled=busy;
     }
   }
   get('#clear').addEventListener('click',()=>{

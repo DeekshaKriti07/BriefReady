@@ -2,17 +2,17 @@ import { ExtractionResultSchema } from '../contract/schemas';
 import type { ExtractionFormat, ExtractionResult } from '../contract/schemas';
 import { MAX_INPUT } from '../worker-bridge/input';
 
-const MAX_TEXT_FILE_BYTES = 1_000_000;
+export const MAX_FILE_BYTES = 1_000_000;
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-export function detectTextFileFormat(filename: string): ExtractionFormat {
+export function detectTextFileFormat(filename: string): 'txt' | 'md' {
   const lower = filename.trim().toLowerCase();
   if (lower.endsWith('.txt')) return 'txt';
   if (lower.endsWith('.md')) return 'md';
   throw new Error('Unsupported file type. Choose a .txt or .md file.');
 }
 
-function detectLineEndings(text: string): ExtractionResult['metadata']['lineEndings'] {
+export function detectLineEndings(text: string): ExtractionResult['metadata']['lineEndings'] {
   let hasCrlf = false;
   let hasLf = false;
   let hasCr = false;
@@ -37,6 +37,26 @@ function detectLineEndings(text: string): ExtractionResult['metadata']['lineEndi
   return 'cr';
 }
 
+export function assertFileSizeWithinLimit(byteLength: number): void {
+  if (byteLength === 0) {
+    throw new Error('Selected file is empty. Nothing was loaded.');
+  }
+  if (byteLength > MAX_FILE_BYTES) {
+    throw new Error('Selected file is too large for the 1 MB / 20,000-character limit. Nothing was loaded.');
+  }
+}
+
+export function assertExtractedTextWithinLimit(text: string, emptyMessage = 'Selected file has no readable text. Nothing was loaded.'): void {
+  if (!text.trim()) {
+    throw new Error(emptyMessage);
+  }
+  if (text.length > MAX_INPUT) {
+    throw new Error(
+      `Extracted text is ${text.length.toLocaleString('en-US')} characters, exceeding the 20,000-character limit. Shorten the file or paste an excerpt; nothing was loaded.`,
+    );
+  }
+}
+
 /**
  * Decode UTF-8 .txt or .md bytes locally without trimming or altering wording/line endings
  * (except stripping an optional leading UTF-8 BOM). Rejects empty, binary, invalid UTF-8,
@@ -45,14 +65,9 @@ function detectLineEndings(text: string): ExtractionResult['metadata']['lineEndi
 export function extractTextBytes(filename: string, bytes: Uint8Array): ExtractionResult {
   const cleanName = filename.trim();
   if (!cleanName) throw new Error('File name is missing.');
-  const format = detectTextFileFormat(cleanName);
+  const format: ExtractionFormat = detectTextFileFormat(cleanName);
 
-  if (bytes.byteLength === 0) {
-    throw new Error('Selected file is empty. Nothing was loaded.');
-  }
-  if (bytes.byteLength > MAX_TEXT_FILE_BYTES) {
-    throw new Error('Selected file is too large for the 20,000-character limit. Nothing was loaded.');
-  }
+  assertFileSizeWithinLimit(bytes.byteLength);
 
   let decoded: string;
   try {
@@ -68,14 +83,7 @@ export function extractTextBytes(filename: string, bytes: Uint8Array): Extractio
   const bomStripped = decoded.startsWith('\uFEFF');
   const text = bomStripped ? decoded.slice(1) : decoded;
 
-  if (!text.trim()) {
-    throw new Error('Selected file has no readable text. Nothing was loaded.');
-  }
-  if (text.length > MAX_INPUT) {
-    throw new Error(
-      `Extracted text is ${text.length.toLocaleString('en-US')} characters, exceeding the 20,000-character limit. Shorten the file or paste an excerpt; nothing was loaded.`,
-    );
-  }
+  assertExtractedTextWithinLimit(text);
 
   const lineEndings = detectLineEndings(text);
   const warnings: string[] = [];
@@ -106,12 +114,7 @@ export async function extractTextFile(
   const cleanName = file.name.trim();
   if (!cleanName) throw new Error('File name is missing.');
   detectTextFileFormat(cleanName);
-  if (file.size === 0) {
-    throw new Error('Selected file is empty. Nothing was loaded.');
-  }
-  if (file.size > MAX_TEXT_FILE_BYTES) {
-    throw new Error('Selected file is too large for the 20,000-character limit. Nothing was loaded.');
-  }
+  assertFileSizeWithinLimit(file.size);
   const buffer = await file.arrayBuffer();
   return extractTextBytes(cleanName, new Uint8Array(buffer));
 }

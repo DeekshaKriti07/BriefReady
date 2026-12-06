@@ -177,8 +177,8 @@ export const PatchOutputSchema = PatchResultSchema.safeExtend({
     ctx.addIssue({ code: 'custom', path: ['analysis'], message: 'Patch summary must agree with updated analysis' });
 });
 
-export const ExtractionFormatSchema = z.enum(['txt', 'md']);
-export const ExtractionMethodSchema = z.enum(['utf8-text']);
+export const ExtractionFormatSchema = z.enum(['txt', 'md', 'docx']);
+export const ExtractionMethodSchema = z.enum(['utf8-text', 'mammoth-raw-text']);
 export const ExtractionTrustSchema = z.enum(['text-layer', 'ocr-unverified']);
 export const ExtractionResultSchema = z.strictObject({
   filename: z.string().min(1),
