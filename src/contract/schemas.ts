@@ -15,6 +15,11 @@ export const DiagnosticSchema = z.strictObject({
   if (d.status === 'error' ? d.quote !== undefined : d.quote === undefined)
     ctx.addIssue({ code: 'custom', path: ['quote'], message: 'Confirmed/Unclear require a quote; Missing must not have one' });
 });
+export const ConflictSchema = z.strictObject({
+  id: Id,
+  slot: Id,
+  evidence: z.array(z.strictObject({ diagnosticId: Id, quote: QuoteSchema })).min(2),
+});
 export const SlotSchema = z.strictObject({
   id: Id, label: z.string().min(1), weight: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   advisory: z.boolean(), requiresDeclaration: z.boolean(), question: z.string().min(1).optional(),
@@ -128,6 +133,7 @@ export type PatchOutput = z.infer<typeof PatchOutputSchema>;
 export type FieldChange = z.infer<typeof FieldChangeSchema>;
 
 export type Diagnostic = z.infer<typeof DiagnosticSchema>;
+export type Conflict = z.infer<typeof ConflictSchema>;
 export type Slot = z.infer<typeof SlotSchema>;
 export type Pack = z.infer<typeof PackSchema>;
 export type Brief = z.infer<typeof BriefSchema>;
