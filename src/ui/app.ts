@@ -1,5 +1,6 @@
 import { EngineClient } from '../worker-bridge/client';
 import type { Analysis,AnalyzeOptions,PatchInput,PatchOutput } from '../contract/schemas';
+import { extractTextFile } from '../extract/text';
 import { createEditor } from './editor';
 import { get } from './dom';
 import { renderResults,renderPatchSummary } from './results';
@@ -11,6 +12,7 @@ export function startApp(shell:string):void{
   let engine:EngineClient|undefined;let session:Session|undefined;
   let busy=false;let revision=0;let internalEdit=false;
   const button=get<HTMLButtonElement>('#analyze');
+  const loadFileButton=get<HTMLButtonElement>('#load-file');const fileInput=get<HTMLInputElement>('#request-file');
   const apply=get<HTMLButtonElement>('#apply-reply');const reply=get<HTMLTextAreaElement>('#client-reply');
   const replyClient=get<HTMLInputElement>('#reply-client'),replyOwner=get<HTMLInputElement>('#reply-owner');
   const fresh=()=>Boolean(session&&session.revision===revision);
@@ -28,7 +30,7 @@ export function startApp(shell:string):void{
   const editor=createEditor(get('#editor'),text=>{get('#char-count').textContent=`${text.length.toLocaleString('en-US')} / 20,000`;markStale();},id=>{activate('review');const row=document.getElementById(`finding-${id}`);row?.focus();row?.scrollIntoView({block:'center',behavior:'instant'});});
   const optionsFromUI=():AnalyzeOptions=>({pack:get<HTMLSelectElement>('#pack').value==='general'?'general':'website',declaredContentOwner:get<HTMLInputElement>('#declared-owner').checked,referenceDate:get<HTMLInputElement>('#reference-date').value||undefined});
   const setBusy=(value:boolean)=>{
-    busy=value;button.disabled=value||!engine;get('#results').setAttribute('aria-busy',String(value));
+    busy=value;button.disabled=value||!engine;loadFileButton.disabled=value;get('#results').setAttribute('aria-busy',String(value));
     reply.readOnly=value;replyClient.disabled=value;replyOwner.disabled=value;get<HTMLButtonElement>('#demo-reply').disabled=value;
     document.querySelectorAll<HTMLInputElement>('.read-ack input').forEach(input=>{input.disabled=value||!fresh();});refreshReply();
   };
@@ -48,6 +50,20 @@ export function startApp(shell:string):void{
     });
   }catch{showError('#error',new Error('The local worker could not start. Enable browser Web Worker support and reload.'));button.disabled=true;}
   get('#try-example').addEventListener('click',()=>{if(busy)return;editor.set(EXAMPLE);editor.focus();get('#live-status').textContent='Example 1 loaded. Choose Clarify request to run local rules.';});
+  loadFileButton.addEventListener('click',()=>{if(!busy)fileInput.click();});
+  fileInput.addEventListener('change',()=>{void loadSelectedFile();});
+  async function loadSelectedFile():Promise<void>{
+    const file=fileInput.files?.[0];fileInput.value='';if(!file||busy)return;
+    try{
+      const extracted=await extractTextFile(file);if(busy)return;
+      get('#error').hidden=true;editor.set(extracted.text);editor.focus();
+      const canonical=editor.text();
+      const normalizedNote=canonical!==extracted.text?'; line endings normalized to LF for editor offsets':'';
+      get('#live-status').textContent=`Loaded ${extracted.filename} (${extracted.format.toUpperCase()}, ${canonical.length.toLocaleString('en-US')} characters${normalizedNote}). Choose Clarify request to run local rules.`;
+    }catch(error){
+      showError('#error',error);get('#live-status').textContent='File was not loaded. Your current request is unchanged.';
+    }
+  }
   get('#clear').addEventListener('click',()=>{
     if(busy)return;editor.set('');session=undefined;get('#results').hidden=true;get('#error').hidden=true;get('#reply-error').hidden=true;get('#patch-summary').hidden=true;
     get('#live-status').textContent='Workspace cleared. Nothing was stored.';get<HTMLInputElement>('#declared-owner').checked=false;get<HTMLInputElement>('#reference-date').value='';

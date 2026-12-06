@@ -176,6 +176,34 @@ export const PatchOutputSchema = PatchResultSchema.safeExtend({
   if (result.source !== result.analysis.source || result.gate !== result.analysis.gate || JSON.stringify(result.brief) !== JSON.stringify(result.analysis.brief) || JSON.stringify(result.blockers) !== JSON.stringify(result.analysis.blockers))
     ctx.addIssue({ code: 'custom', path: ['analysis'], message: 'Patch summary must agree with updated analysis' });
 });
+
+export const ExtractionFormatSchema = z.enum(['txt', 'md']);
+export const ExtractionMethodSchema = z.enum(['utf8-text']);
+export const ExtractionTrustSchema = z.enum(['text-layer', 'ocr-unverified']);
+export const ExtractionResultSchema = z.strictObject({
+  filename: z.string().min(1),
+  format: ExtractionFormatSchema,
+  method: ExtractionMethodSchema,
+  text: SourceText,
+  trust: ExtractionTrustSchema,
+  humanReviewed: z.boolean(),
+  metadata: z.strictObject({
+    byteLength: Count,
+    characterCount: z.number().int().positive().max(20000),
+    bomStripped: z.boolean(),
+    lineEndings: z.enum(['lf', 'crlf', 'cr', 'mixed', 'none']),
+  }),
+  warnings: z.array(z.string().min(1)),
+}).superRefine((result, ctx) => {
+  if (result.metadata.characterCount !== result.text.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['metadata', 'characterCount'],
+      message: 'Character count must equal UTF-16 text length',
+    });
+  }
+});
+
 export type AnalyzeOptions = z.infer<typeof AnalyzeOptionsSchema>;
 export type Analysis = z.infer<typeof AnalysisSchema>;
 export type ReviewInput = z.infer<typeof ReviewInputSchema>;
@@ -190,3 +218,5 @@ export type Brief = z.infer<typeof BriefSchema>;
 export type Question = z.infer<typeof QuestionSchema>;
 export type PatchResult = z.infer<typeof PatchResultSchema>;
 export type JsonExport = z.infer<typeof JsonExportSchema>;
+export type ExtractionFormat = z.infer<typeof ExtractionFormatSchema>;
+export type ExtractionResult = z.infer<typeof ExtractionResultSchema>;
