@@ -106,6 +106,16 @@ export const PatchInputSchema = z.strictObject({
 export const FieldChangeSchema = z.strictObject({
   slot: Id, before: FieldSchema, after: FieldSchema, reason: z.string().min(1),
 });
+const ReplyQuestionMappingSchema = z.strictObject({
+  slot: Id,
+  questionRuleId: RuleId,
+  diagnosticIds: z.array(Id).min(1),
+});
+export const ReplyMappingSchema = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('mapped'), mappings: z.array(ReplyQuestionMappingSchema).min(1) }),
+  z.strictObject({ status: z.literal('ambiguous'), candidateSlots: z.array(Id).min(1), diagnosticIds: z.array(Id).min(1) }),
+  z.strictObject({ status: z.literal('unmapped'), diagnosticIds: z.array(Id) }),
+]);
 
 export const PatchResultSchema = z.strictObject({
   source: z.string().max(20000), brief: BriefSchema, added: z.array(Id), removed: z.array(Id), changed: z.array(Id),
@@ -124,7 +134,7 @@ export const PatchResultSchema = z.strictObject({
   if (p.deltaPoints !== delta) ctx.addIssue({ code: 'custom', path: ['deltaPoints'], message: 'Delta must equal difference of rounded readiness percentages' });
 });
 export const PatchOutputSchema = PatchResultSchema.safeExtend({
-  analysis: AnalysisSchema, options: AnalyzeOptionsSchema, fieldChanges: z.array(FieldChangeSchema),
+  analysis: AnalysisSchema, options: AnalyzeOptionsSchema, fieldChanges: z.array(FieldChangeSchema), replyMapping: ReplyMappingSchema,
 }).superRefine((result, ctx) => {
   if (result.source !== result.analysis.source || result.gate !== result.analysis.gate || JSON.stringify(result.brief) !== JSON.stringify(result.analysis.brief) || JSON.stringify(result.blockers) !== JSON.stringify(result.analysis.blockers))
     ctx.addIssue({ code: 'custom', path: ['analysis'], message: 'Patch summary must agree with updated analysis' });
@@ -135,6 +145,7 @@ export type ReviewInput = z.infer<typeof ReviewInputSchema>;
 export type PatchInput = z.infer<typeof PatchInputSchema>;
 export type PatchOutput = z.infer<typeof PatchOutputSchema>;
 export type FieldChange = z.infer<typeof FieldChangeSchema>;
+export type ReplyMapping = z.infer<typeof ReplyMappingSchema>;
 
 export type Diagnostic = z.infer<typeof DiagnosticSchema>;
 export type Conflict = z.infer<typeof ConflictSchema>;

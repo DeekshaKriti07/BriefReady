@@ -2,6 +2,7 @@ import { PatchInputSchema, PatchOutputSchema } from '../contract/schemas';
 import type { PatchOutput } from '../contract/schemas';
 import { reviewRequest } from './review';
 import { diagnosticDiff,fieldDiff } from './diff';
+import { mapReply } from './map-reply';
 
 export function applyPatch(input:unknown):PatchOutput{
   const request=PatchInputSchema.parse(input);
@@ -11,10 +12,11 @@ export function applyPatch(input:unknown):PatchOutput{
   const hasReplyOwner=preliminary.diagnostics.some(d=>d.slot==='contentOwner'&&d.ruleId==='BR-305'&&d.quote&&d.quote.start>=request.source.length+1);
   const options={...request.options,declaredContentOwner:Boolean(request.options.declaredContentOwner||(request.declareReplyContentOwner&&hasReplyOwner))};
   const after=options.declaredContentOwner!==Boolean(request.options.declaredContentOwner)?reviewRequest({source,options,readByYouIds:request.readByYouIds}):preliminary;
+  const replyMapping=mapReply(before,after,request.source.length+1);
   return PatchOutputSchema.parse({
     source,brief:after.brief,...diagnosticDiff(before,after),
     beforeSettled:before.settled,afterSettled:after.settled,total:after.total,
     deltaPoints:after.percent-before.percent,gate:after.gate,blockers:after.blockers,
-    analysis:after,options,fieldChanges:fieldDiff(before,after),
+    analysis:after,options,fieldChanges:fieldDiff(before,after),replyMapping,
   });
 }
