@@ -1,15 +1,24 @@
 import { EngineClient } from '../worker-bridge/client';
-import type { Analysis,AnalyzeOptions,PatchInput,PatchOutput } from '../contract/schemas';
+import type { Analysis,AnalyzeOptions,ExtractionProvenance,PatchInput,PatchOutput } from '../contract/schemas';
 import { extractFile } from '../extract/extract';
 import { createEditor } from './editor';
 import { get } from './dom';
+import {
+  provenanceFromExtraction,
+  provenanceOnAcknowledge,
+  provenanceOnAnalyze,
+  provenanceOnClear,
+  provenanceOnManualEdit,
+  provenanceOnPatch,
+} from './provenance';
 import { renderResults,renderPatchSummary } from './results';
 const EXAMPLE='Build a modern website quickly';
 const EXAMPLE_REPLY="5 pages: home, about, services, contact, blog. Need by 20 Dec. I'll send text and photos.";
-interface Session {analysis:Analysis;options:AnalyzeOptions;readIds:string[];revision:number}
+interface Session {analysis:Analysis;options:AnalyzeOptions;readIds:string[];revision:number;provenance?:ExtractionProvenance}
 export function startApp(shell:string):void{
   get('#app').innerHTML=shell;
   let engine:EngineClient|undefined;let session:Session|undefined;
+  let currentProvenance:ExtractionProvenance|undefined;
   let busy=false;let revision=0;let internalEdit=false;
   const button=get<HTMLButtonElement>('#analyze');
   const loadFileButton=get<HTMLButtonElement>('#load-file');const fileInput=get<HTMLInputElement>('#request-file');
@@ -22,12 +31,21 @@ export function startApp(shell:string):void{
     apply.disabled=busy||!fresh()||!reply.value.trim()||!replyClient.checked||total>20000;
     get('#reply-hint').textContent=!fresh()?'The request changed. Clarify again before applying a reply.':total>20000?'Combined text exceeds 20,000 characters.':!replyClient.checked?'Declare that this reply was written by the client.':!reply.value.trim()?'Paste the client reply first.':'Your original request will be kept unchanged.';
   };
-  const markStale=()=>{
-    if(internalEdit)return;revision++;window.dispatchEvent(new Event('briefready:sourcechanged'));
+  const markResultsStale=()=>{
+    revision++;window.dispatchEvent(new Event('briefready:sourcechanged'));
     if(session){get('#stale-note').hidden=false;editor.mark([]);}
     document.querySelectorAll<HTMLInputElement>('.read-ack input').forEach(input=>{input.disabled=true;});refreshReply();
   };
-  const editor=createEditor(get('#editor'),text=>{get('#char-count').textContent=`${text.length.toLocaleString('en-US')} / 20,000`;markStale();},id=>{activate('review');const row=document.getElementById(`finding-${id}`);row?.focus();row?.scrollIntoView({block:'center',behavior:'instant'});});
+  const onManualSourceEdit=()=>{
+    if(internalEdit)return;
+    currentProvenance=provenanceOnManualEdit();
+    markResultsStale();
+  };
+  const setEditorProgrammatically=(text:string)=>{
+    internalEdit=true;
+    try{editor.set(text);}finally{internalEdit=false;}
+  };
+  const editor=createEditor(get('#editor'),text=>{get('#char-count').textContent=`${text.length.toLocaleString('en-US')} / 20,000`;onManualSourceEdit();},id=>{activate('review');const row=document.getElementById(`finding-${id}`);row?.focus();row?.scrollIntoView({block:'center',behavior:'instant'});});
   const optionsFromUI=():AnalyzeOptions=>({pack:get<HTMLSelectElement>('#pack').value==='general'?'general':'website',declaredContentOwner:get<HTMLInputElement>('#declared-owner').checked,referenceDate:get<HTMLInputElement>('#reference-date').value||undefined});
   const setBusy=(value:boolean)=>{
     busy=value;button.disabled=value||!engine;loadFileButton.disabled=value;get('#results').setAttribute('aria-busy',String(value));
@@ -39,7 +57,7 @@ export function startApp(shell:string):void{
     const expected=session;editor.mark(session.analysis.diagnostics);
     renderResults(session.analysis,(start,end)=>{
       if(session===expected&&fresh())editor.select(start,end);else get('#live-status').textContent='Source changed. Clarify again before selecting evidence.';
-    },(id,read)=>{void acknowledge(id,read);},preserveDraft);refreshReply();
+    },(id,read)=>{void acknowledge(id,read);},preserveDraft,session.provenance);refreshReply();
   };
   const announce=(r:Analysis,prefix='Analysis complete.')=>{get('#live-status').textContent=`${prefix} ${r.diagnostics.length} diagnostics. ${r.settled} of ${r.total} decisions settled, ${r.percent}%. ${r.gate}.`;};
   const showError=(selector:string,error:unknown)=>{get(selector).hidden=false;get(selector).textContent=error instanceof Error?error.message:'The local check failed. Please try again.';};
@@ -49,7 +67,7 @@ export function startApp(shell:string):void{
       button.disabled=false;document.body.dataset.workerReady='false';showError('#error',error);
     });
   }catch{showError('#error',new Error('The local worker could not start. Enable browser Web Worker support and reload.'));button.disabled=true;}
-  get('#try-example').addEventListener('click',()=>{if(busy)return;editor.set(EXAMPLE);editor.focus();get('#live-status').textContent='Example 1 loaded. Choose Clarify request to run local rules.';});
+  get('#try-example').addEventListener('click',()=>{if(busy)return;currentProvenance=provenanceOnClear();setEditorProgrammatically(EXAMPLE);markResultsStale();editor.focus();get('#live-status').textContent='Example 1 loaded. Choose Clarify request to run local rules.';});
   loadFileButton.addEventListener('click',()=>{if(!busy)fileInput.click();});
   fileInput.addEventListener('change',()=>{void loadSelectedFile();});
   async function loadSelectedFile():Promise<void>{
@@ -57,8 +75,10 @@ export function startApp(shell:string):void{
     loadFileButton.disabled=true;get('#live-status').textContent=`Reading ${file.name} locally…`;
     try{
       const extracted=await extractFile(file);if(busy)return;
-      get('#error').hidden=true;editor.set(extracted.text);editor.focus();
+      get('#error').hidden=true;setEditorProgrammatically(extracted.text);editor.focus();
       const canonical=editor.text();
+      currentProvenance=provenanceFromExtraction(extracted,canonical);
+      markResultsStale();
       const normalizedNote=canonical!==extracted.text?'; line endings normalized to LF for editor offsets':'';
       const warningNote=extracted.warnings.length?` Extraction warnings: ${extracted.warnings.join(' ')}`:'';
       get('#live-status').textContent=`Loaded ${extracted.filename} (${extracted.format.toUpperCase()}, ${canonical.length.toLocaleString('en-US')} characters${normalizedNote}). Choose Clarify request to run local rules.${warningNote}`;
@@ -69,23 +89,24 @@ export function startApp(shell:string):void{
     }
   }
   get('#clear').addEventListener('click',()=>{
-    if(busy)return;editor.set('');session=undefined;get('#results').hidden=true;get('#error').hidden=true;get('#reply-error').hidden=true;get('#patch-summary').hidden=true;
+    if(busy)return;currentProvenance=provenanceOnClear();setEditorProgrammatically('');session=undefined;get('#results').hidden=true;get('#error').hidden=true;get('#reply-error').hidden=true;get('#patch-summary').hidden=true;
     get('#live-status').textContent='Workspace cleared. Nothing was stored.';get<HTMLInputElement>('#declared-owner').checked=false;get<HTMLInputElement>('#reference-date').value='';
     reply.value='';replyClient.checked=false;replyOwner.checked=false;refreshReply();editor.focus();
   });
-  for(const id of ['pack','declared-owner','reference-date'])get(`#${id}`).addEventListener('change',markStale);
+  for(const id of ['pack','declared-owner','reference-date'])get(`#${id}`).addEventListener('change',markResultsStale);
   for(const control of [reply,replyClient,replyOwner])control.addEventListener('input',refreshReply);
   get('#demo-reply').addEventListener('click',()=>{reply.value=EXAMPLE_REPLY;refreshReply();reply.focus();get('#live-status').textContent='Demo reply loaded from supplied Example 2. Client author and content-owner declarations must be made by you.';});
   button.addEventListener('click',()=>{void run();});apply.addEventListener('click',()=>{void patch();});
   async function run():Promise<void>{
     if(!engine||busy)return;
     const version=revision;const source=editor.text();const options=optionsFromUI();
+    const runProvenance=provenanceOnAnalyze(currentProvenance,source);
     const readIds=session?.analysis.source===source?session.readIds:[];
     setBusy(true);button.textContent='Reading locally…';get('#error').hidden=true;get('#live-status').textContent='Checking source wording in the local worker…';
     try{
       const r=await engine.analyze(source,options,readIds);
       if(version!==revision){get('#live-status').textContent='The input changed while reading. Clarify again for current results.';return;}
-      session={analysis:r,options,readIds:r.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision};
+      session={analysis:r,options,readIds:r.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision,provenance:runProvenance};
       document.body.dataset.workerReady='true';get('#patch-summary').hidden=true;get('#reply-error').hidden=true;render();announce(r);window.dispatchEvent(new CustomEvent('briefready:analysis',{detail:r}));
       get('#results-title').focus({preventScroll:true});get('#results').scrollIntoView({behavior:'instant',block:'start'});
     }catch(error){showError('#error',error);get('#live-status').textContent='Request could not be analysed.';}
@@ -99,8 +120,10 @@ export function startApp(shell:string):void{
     try{
       const p:PatchOutput=await engine.patch(request);
       if(version!==revision){get('#live-status').textContent='The request changed while applying the reply. No patch was committed; clarify again.';return;}
-      internalEdit=true;try{editor.set(p.source);}finally{internalEdit=false;}
-      revision++;session={analysis:p.analysis,options:p.options,readIds:p.analysis.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision};
+      setEditorProgrammatically(p.source);
+      const nextProvenance=provenanceOnPatch(baseline.provenance,baseline.analysis.source,p.source);
+      currentProvenance=nextProvenance;
+      revision++;session={analysis:p.analysis,options:p.options,readIds:p.analysis.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision,provenance:nextProvenance};
       get<HTMLInputElement>('#declared-owner').checked=Boolean(p.options.declaredContentOwner);
       reply.value='';replyClient.checked=false;replyOwner.checked=false;
       render();renderPatchSummary(p);window.dispatchEvent(new CustomEvent('briefready:patch',{detail:{reply:request.reply,owner:Boolean(request.declareReplyContentOwner&&p.options.declaredContentOwner)}}));window.dispatchEvent(new CustomEvent('briefready:analysis',{detail:p.analysis}));announce(p.analysis,`Reply applied. ${p.deltaPoints>=0?'+':''}${p.deltaPoints} points.`);
@@ -116,7 +139,7 @@ export function startApp(shell:string):void{
     try{
       const r=await engine.analyze(baseline.analysis.source,baseline.options,readIds);
       if(version!==revision)return;
-      session={...baseline,analysis:r,readIds};render(true);
+      session={...baseline,analysis:r,readIds,provenance:provenanceOnAcknowledge(baseline.provenance)};render(true);
       const control=Array.from(document.querySelectorAll<HTMLInputElement>('.read-ack input')).find(input=>input.dataset.diagnosticId===id);
       // Focus after setBusy(false), so the newly rendered checkbox is enabled.
       queueMicrotask(()=>control?.focus({preventScroll:true}));
@@ -124,7 +147,7 @@ export function startApp(shell:string):void{
     }catch(error){showError('#error',error);if(session===baseline)render(true);}
     finally{setBusy(false);}
   }
-  window.addEventListener('briefready:load',event=>{if(busy)return;const detail=(event as CustomEvent<{text:string;owner:boolean}>).detail;editor.set(detail.text);get<HTMLInputElement>('#declared-owner').checked=detail.owner;void run();});
+  window.addEventListener('briefready:load',event=>{if(busy)return;const detail=(event as CustomEvent<{text:string;owner:boolean}>).detail;currentProvenance=provenanceOnClear();setEditorProgrammatically(detail.text);markResultsStale();get<HTMLInputElement>('#declared-owner').checked=detail.owner;void run();});
   const tabs=['review','brief','questions'];
   function activate(name:string,focus=false):void{
     for(const tab of tabs){const active=tab===name;const control=get<HTMLButtonElement>(`#tab-${tab}`);control.setAttribute('aria-selected',String(active));control.tabIndex=active?0:-1;get(`#panel-${tab}`).hidden=!active;if(active&&focus)control.focus();}

@@ -1,5 +1,10 @@
-import {AnalysisSchema,JsonExportSchema} from '../contract/schemas';
-import type {Analysis,JsonExport} from '../contract/schemas';
+import {
+  AnalysisSchema,
+  ExtractionProvenanceSchema,
+  findPdfPagesForSpan,
+  JsonExportSchema,
+} from '../contract/schemas';
+import type { Analysis, ExtractionProvenance, JsonExport } from '../contract/schemas';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated'};
 /** View-only annotations: never promoted into contract fields, evidence or readiness. */
 export function buildBriefText(r:Analysis):string{
@@ -18,11 +23,22 @@ export function formatQuestions(r:Analysis,format:'chat'|'markdown'|'text'):stri
  if(!lines)return 'No unanswered configured decision questions. Review any human-read blockers separately.';
  return (format==='chat'?'To clarify your request:\n\n':format==='markdown'?'## Clarification questions\n\n':'')+lines;
 }
-/** Builds a deterministic, Zod-validated export from the original verified analysis only. */
-export function buildJsonExport(r:Analysis):JsonExport{
+/** Builds a deterministic, Zod-validated export from the original verified analysis and optional provenance. */
+export function buildJsonExport(r:Analysis,provenance?:ExtractionProvenance):JsonExport{
  const validated=AnalysisSchema.parse(r);
+ const parsedProvenance=provenance?ExtractionProvenanceSchema.parse(provenance):undefined;
+ const sourceProvenance=parsedProvenance?.format==='pdf'&&parsedProvenance.pdf?{
+  format:'pdf' as const,
+  pageCount:parsedProvenance.pdf.pageCount,
+  pages:parsedProvenance.pdf.pages,
+  evidencePages:validated.diagnostics.flatMap(d=>d.quote?[{
+   diagnosticId:d.id,
+   quote:d.quote,
+   pages:findPdfPagesForSpan(d.quote,parsedProvenance.pdf!.pages),
+  }]:[]),
+ }:undefined;
  return JsonExportSchema.parse({
-  schemaVersion:'1.0.0',
+  schemaVersion:'1.1.0',
   packId:validated.packId,
   source:validated.source,
   readiness:{settled:validated.settled,total:validated.total,percent:validated.percent,gate:validated.gate},
@@ -31,8 +47,9 @@ export function buildJsonExport(r:Analysis):JsonExport{
   diagnostics:validated.diagnostics,
   ignored:validated.ignored,
   questions:validated.questions,
+  ...(sourceProvenance?{sourceProvenance}:{}),
  });
 }
-export function formatAnalysisJson(r:Analysis):string{
- return `${JSON.stringify(buildJsonExport(r),null,2)}\n`;
+export function formatAnalysisJson(r:Analysis,provenance?:ExtractionProvenance):string{
+ return `${JSON.stringify(buildJsonExport(r,provenance),null,2)}\n`;
 }

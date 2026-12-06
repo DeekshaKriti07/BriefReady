@@ -1,19 +1,28 @@
 import type { Analysis } from '../engine/analyze';
-import type { Diagnostic, PatchOutput } from '../contract/schemas';
+import { findPdfPagesForSpan } from '../contract/schemas';
+import type { Diagnostic, ExtractionProvenance, PatchOutput, PdfPageSpan } from '../contract/schemas';
 import { detail, get, node } from './dom';
 import {buildBriefText,formatAnalysisJson,formatQuestions} from './exports';
 import {verifiedDiagnostics} from '../engine/verify';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 const status={ok:{label:'Confirmed',icon:'✓',className:'confirmed'},warning:{label:'Unclear',icon:'~',className:'unclear'},error:{label:'Missing',icon:'!',className:'missing'}};
 
-function diagnosticRow(d:Diagnostic,source:string,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void):HTMLElement{
+export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,pdfPages?:readonly PdfPageSpan[]):HTMLElement{
   const row=node('article',`diagnostic diagnostic-${d.status}`);row.id=`finding-${d.id}`;row.tabIndex=-1;const s=status[d.status];
   const top=node('div','diagnostic-top');const badge=node('span',`diagnostic-badge ${s.className}`,`${s.icon} ${s.label}`);
   top.append(badge,node('span','rule-id',d.ruleId),node('h4','',d.slot?labels[d.slot]??d.slot:'Human read needed'));row.append(top);
   if(d.quote){
     const q=node('blockquote','source-quote',`“${d.quote.text}”`);
     const position=node('button','position-button',`[${d.quote.start}, ${d.quote.end}) ↗`);position.type='button';position.setAttribute('aria-label',`Select source: ${d.quote.text}, position ${d.quote.start} to ${d.quote.end}; [${d.quote.start}, ${d.quote.end}) ↗`);position.addEventListener('click',()=>{if(d.quote)select(d.quote.start,d.quote.end);});
-    row.append(q,position);
+    const matchedPages=pdfPages?findPdfPagesForSpan(d.quote,pdfPages):[];
+    const pageNumber=matchedPages.length===1?matchedPages[0]:undefined;
+    if(pageNumber!==undefined){
+      const posRow=node('div','button-group');
+      posRow.append(position,node('span','rule-id pdf-page-label',`PDF page ${pageNumber}`));
+      row.append(q,posRow);
+    }else{
+      row.append(q,position);
+    }
   }else row.append(node('p','missing-description',`${d.slot?labels[d.slot]??d.slot:'Detail'} has not been stated. To be confirmed.`));
   for(const line of d.trace){const match=line.match(/at \[(\d+), (\d+)\)/);if(match){const start=Number(match[1]),end=Number(match[2]);if(start>=0&&end>start&&end<=source.length){row.append(node('blockquote','source-quote',`Related wording: “${source.slice(start,end)}” [${start}, ${end})`));}}}
   row.append(detail('Why this was flagged',d.trace));
@@ -40,19 +49,20 @@ function renderReadiness(r:Analysis):void{
 
 }
 
-function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void):void{
+export function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,provenance?:ExtractionProvenance):void{
   const host=get('#panel-review');host.replaceChildren();
   const heading=node('div','panel-heading');heading.append(node('h3','','What the request tells us'),node('span','panel-subtitle',`${r.diagnostics.filter(d=>d.status==='ok').length} confirmed · ${r.diagnostics.filter(d=>d.status==='warning').length} unclear · ${r.diagnostics.filter(d=>d.status==='error').length} missing`));host.append(heading);
-  for(const d of verifiedDiagnostics(r.source,r.diagnostics))host.append(diagnosticRow(d,r.source,select,onRead));
+  const pdfPages=provenance?.format==='pdf'?provenance.pdf?.pages:undefined;
+  for(const d of verifiedDiagnostics(r.source,r.diagnostics))host.append(diagnosticRow(d,r.source,select,onRead,pdfPages));
 }
 
 async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement):Promise<void>{
   try{await navigator.clipboard.writeText(textarea.value);feedback.textContent='Copied to clipboard.';}
   catch{textarea.focus();textarea.select();feedback.textContent='Copy permission unavailable. Text selected; press Ctrl+C or Command+C.';}
 }
-function downloadJson(r:Analysis,feedback:HTMLElement):void{
+function downloadJson(r:Analysis,feedback:HTMLElement,provenance?:ExtractionProvenance):void{
   try{
-    const json=formatAnalysisJson(r);
+    const json=formatAnalysisJson(r,provenance);
     const blob=new Blob([json],{type:'application/json'});
     const url=URL.createObjectURL(blob);
     const anchor=node('a');anchor.href=url;anchor.download='briefready-analysis.json';anchor.hidden=true;
@@ -63,7 +73,7 @@ function downloadJson(r:Analysis,feedback:HTMLElement):void{
     feedback.textContent='Could not export analysis JSON.';
   }
 }
-function renderBrief(r:Analysis):void{
+function renderBrief(r:Analysis,provenance?:ExtractionProvenance):void{
   const host=get('#panel-brief');host.replaceChildren();
   const heading=node('div','panel-heading');heading.append(node('h3','','Your source-bound draft'),node('span','panel-subtitle','Quotes, blanks & unresolved context'));host.append(heading);
   host.append(node('p','brief-note','Field values use verified source quotes or To be confirmed. Labelled advisory context is not confirmed scope. You may edit the copy below; your edits do not change engine evidence, readiness or the gate.'));
@@ -71,7 +81,7 @@ function renderBrief(r:Analysis):void{
   const textarea=node('textarea','brief-text');textarea.id='brief-text';textarea.value=buildBriefText(r);textarea.rows=15;
   const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');
   const copyButton=node('button','','Copy brief ↗');copyButton.type='button';copyButton.addEventListener('click',()=>{void copy(textarea,feedback);});
-  const downloadButton=node('button','secondary-button','Download JSON');downloadButton.type='button';downloadButton.id='download-json';downloadButton.addEventListener('click',()=>{downloadJson(r,feedback);});
+  const downloadButton=node('button','secondary-button','Download JSON');downloadButton.type='button';downloadButton.id='download-json';downloadButton.addEventListener('click',()=>{downloadJson(r,feedback,provenance);});
   const actions=node('div','question-copy-actions');actions.append(copyButton,downloadButton);
   const editTag=node('p','manual-edit-note','Generated from verified source quotes; annotations remain unresolved.');editTag.id='brief-edit-status';editTag.setAttribute('role','status');textarea.addEventListener('input',()=>{editTag.textContent='Filled by you · manual edits do not alter the original, evidence or readiness.';textarea.dataset.edited='true';});
   const area=node('div','brief-area');area.append(label,textarea,editTag,actions,feedback);host.append(area);
@@ -91,12 +101,12 @@ function renderQuestions(r:Analysis):void{
   if(r.questions.length){const area=node('div','question-export');const label=node('label','field-label','TOP FIVE · COPYABLE QUESTIONS');label.htmlFor='question-copy-text';const text=node('textarea');text.id='question-copy-text';text.readOnly=true;text.value=formatQuestions(r,'chat');text.rows=7;const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');const actions=node('div','question-copy-actions');for(const [format,title] of [['chat','Copy as chat'],['markdown','Copy Markdown'],['text','Copy plain text']] as const){const button=node('button','secondary-button',title);button.type='button';button.id=`copy-questions-${format}`;button.addEventListener('click',()=>{text.value=formatQuestions(r,format);void copy(text,feedback);});actions.append(button);}area.append(label,text,actions,feedback);host.append(area);}
   if(!r.questions.length)host.append(node('p','brief-note','No unanswered configured decision questions. Check any human-read blockers separately.'));
 }
-export function renderResults(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,preserveDraft=false):void{
+export function renderResults(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,preserveDraft=false,provenance?:ExtractionProvenance):void{
   const wasEdited=preserveDraft&&document.querySelector<HTMLTextAreaElement>('#brief-text')?.dataset.edited==='true';
   const draft=preserveDraft?document.querySelector<HTMLTextAreaElement>('#brief-text')?.value:undefined;
   get('#results').hidden=false;get('#stale-note').hidden=true;
   get('#review-count').textContent=String(r.diagnostics.length);get('#question-count').textContent=String(r.questions.length);
-  renderReadiness(r);renderReview(r,select,onRead);renderBrief(r);renderQuestions(r);
+  renderReadiness(r);renderReview(r,select,onRead,provenance);renderBrief(r,provenance);renderQuestions(r);
   if(draft!==undefined){const textarea=get<HTMLTextAreaElement>('#brief-text');if(textarea.value!==draft||wasEdited){textarea.value=draft;textarea.dispatchEvent(new Event('input'));}}
   const ignored=get('#ignored');ignored.replaceChildren();
   const details=detail(`Ignored · ${r.ignored.length} spans`,r.ignored.length?r.ignored.map(s=>`“${s.text}” [${s.start}, ${s.end}) — greeting or politeness`):['No greetings or politeness spans were ignored. Grammatical filler tokens are excluded from residue, not treated as client evidence.']);ignored.append(details);
