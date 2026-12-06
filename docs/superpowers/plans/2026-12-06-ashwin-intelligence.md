@@ -1,10 +1,10 @@
-# Ashwin Intelligence Layer Implementation Plan
+# Incremental Conflict Detection and Reply Mapping Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add deterministic conflict detection and ambiguity-safe client-reply mapping to the existing evidence-first engine.
+**Goal:** Integrate deterministic, polarity-aware, slot-aware conflicts and ambiguity-safe replies with current main's extraction, provenance, export, and UI behavior.
 
-**Architecture:** Extend the Zod result contracts with conflict and reply-mapping records. Keep detection in focused engine modules, then integrate their outputs into analysis, compilation, patching, and readiness without changing the rule matcher.
+**Architecture:** Manually combine both branches' additive Zod contracts. Preserve raw quotes while deriving canonical scalar comparison keys, carry matcher polarity into diagnostics, keep additive list slots out of scalar conflict logic, and expose conflicts consistently through analysis, questions, UI, reply mapping, and JSON export.
 
 **Tech Stack:** Strict TypeScript, Zod 4, Vitest 5, fast-check 4.
 
@@ -17,6 +17,8 @@
 - Conflicted and ambiguous evidence cannot fill a brief field.
 - Identical reviewed input, options, and pack version produce identical output.
 - Preserve compatibility with existing analysis and patch consumers.
+- Preserve Akhil's JSON export, TXT/MD/PDF/DOCX extraction, and PDF provenance contracts and tests.
+- Defer source IDs, source roles, reviewed-source eligibility, and pack-version tracking.
 
 ## Review Focus
 
@@ -28,61 +30,67 @@
 
 ---
 
-### Task 1: Conflict contracts and detector
+### Task 1: Integrate current main contracts
 
-**Files:**
-- Modify: `src/contract/schemas.ts`
-- Create: `src/engine/conflicts.ts`
-- Create: `tests/unit/conflicts.test.ts`
+**Files:** `src/contract/schemas.ts`, `src/ui/exports.ts`, extraction modules and tests from current main.
 
 **Interfaces:**
 - Consumes: `Diagnostic`, `Pack`, and exact verified quotes.
-- Produces: `Conflict`, `ConflictSchema`, and `detectConflicts(pack: Pack, diagnostics: Diagnostic[]): Conflict[]`.
+- Produces: one combined contract containing extraction/provenance/JSON export plus conflict/reply mapping schemas.
 
-- [ ] **Step 1: Write failing conflict tests** covering distinct values, reverse order, duplicate identical evidence, advisory slots, and UTF-16 offsets.
-- [ ] **Step 2: Run `node node_modules/vitest/vitest.mjs run --configLoader runner tests/unit/conflicts.test.ts` and verify failure because the module/contracts do not exist.**
-- [ ] **Step 3: Implement the strict conflict contract and deterministic detector.**
-- [ ] **Step 4: Re-run the focused test and verify it passes.**
-- [ ] **Step 5: Commit `feat: detect unresolved evidence conflicts`.**
+- [ ] Merge `origin/main`, manually reconcile shared files, and retain both schema families.
+- [ ] Run current-main extraction/export tests and existing conflict/reply tests.
+- [ ] Commit the merge only after the combined contracts typecheck.
 
-### Task 2: Analysis, compilation, and readiness integration
+### Task 2: Canonical, polarity-aware, slot-aware conflicts
 
 **Files:**
 - Modify: `src/contract/schemas.ts`
-- Modify: `src/engine/analyze.ts`
+- Modify: `src/engine/match.ts`, `src/engine/analyze.ts`
 - Modify: `src/compiler/compile.ts`
 - Modify: `src/patch/review.ts`
 - Modify: `tests/unit/engine.test.ts`
 - Modify: `tests/property/invariants.test.ts`
 
 **Interfaces:**
-- Consumes: `detectConflicts` and `Conflict[]` from Task 1.
-- Produces: `Analysis.conflicts`; conflicted-slot filtering before `compile`; conflict blocker IDs.
+- Consumes: matcher assertion polarity and rule/slot metadata.
+- Produces: canonical scalar keys and unresolved conflicts without false positives from negations or additive feature lists.
 
-- [ ] **Step 1: Write failing integration tests** proving both source orders stay blocked, conflicted fields are blank, exact quotes survive, and existing zero-invention properties include conflicts.
+- [ ] **Step 1: Write failing fixtures** for singular/plural, leading zeros, month aliases, negated alternatives, additive lists, true differences, Unicode, CRLF, and deterministic reruns.
 - [ ] **Step 2: Run the focused engine/property tests and verify the new assertions fail.**
 - [ ] **Step 3: Integrate conflicts into analysis, compilation, schemas, and reviewed readiness.**
 - [ ] **Step 4: Run the focused tests and then the complete unit/property suite; verify all pass.**
 - [ ] **Step 5: Commit `feat: block conflicted brief fields`.**
 
-### Task 3: Ambiguity-safe reply mapping
+### Task 3: Conflict-aware questions, UI, and JSON export
 
 **Files:**
 - Modify: `src/contract/schemas.ts`
 - Create: `src/patch/map-reply.ts`
-- Modify: `src/patch/apply.ts`
-- Modify: `tests/unit/patch.test.ts`
-- Create: `tests/unit/reply-mapping.test.ts`
+- Modify: `src/questions/rank.ts`, `src/ui/results.ts`, `src/ui/exports.ts`, relevant CSS and tests.
 
 **Interfaces:**
-- Consumes: the pre-reply `Analysis.questions`, post-reply verified diagnostics, and appended reply start offset.
-- Produces: `ReplyMapping`, `ReplyMappingSchema`, `mapReply(before: Analysis, after: Analysis, replyStart: number): ReplyMapping`, and `PatchOutput.replyMapping`.
+- Produces: conflict-specific question text, visible competing-claim cards, copied questions, and validated JSON conflict evidence with PDF page references.
 
-- [ ] **Step 1: Write failing tests** for unique, ambiguous, unmapped, duplicate-same-slot, and Unicode-offset replies.
-- [ ] **Step 2: Run focused reply/patch tests and verify failure because mapping is absent.**
-- [ ] **Step 3: Implement deterministic mapping and expose it from `applyPatch`; ambiguous/unmapped replies must not promote fields.**
-- [ ] **Step 4: Run focused tests, typecheck, and the full suite; verify all pass.**
-- [ ] **Step 5: Commit `feat: map client replies without guessing`.**
+- [ ] **Step 1: Write failing engine/export/DOM tests** for conflict question text, visible exact quotes, copied text, JSON evidence, and provenance.
+- [ ] **Step 2: Implement the smallest shared conflict presentation used by all outputs.**
+- [ ] **Step 3: Run focused and full suites.**
+
+### Task 4: Ambiguity-safe reply mapping
+
+**Files:** `src/patch/map-reply.ts`, `src/patch/apply.ts`, patch/reply tests.
+
+- [ ] Write failing fixtures for unique, alternatives, competing values, independent answers, mixed explicit/unclear answers, acknowledgements, and residue.
+- [ ] Make mapping and compiled brief agree per slot while preserving unresolved reply portions.
+- [ ] Run focused and full suites.
+
+### Task 5: Scope documentation and merge gate
+
+**Files:** `docs/AI-USE.md`, design document, PR description.
+
+- [ ] State the incremental scope and deferred multi-source architecture truthfully.
+- [ ] Run frozen install, typecheck, tests, judging build, cleanup, security, and available E2E checks.
+- [ ] Push the integrated branch and report any CI/E2E limitations without inventing results.
 
 ## Self-review
 
