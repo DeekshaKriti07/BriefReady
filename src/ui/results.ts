@@ -1,8 +1,11 @@
+import {renderStructuredBrief} from './structured-brief';
+import {renderLedger,renderScopeChanges,renderReplyMapping,type ChangeView} from './intelligence-panels';
+import {matchesFilter,type ReviewFilter} from './workspace-model';
 import type { Analysis } from '../engine/analyze';
 import { findPdfPagesForSpan } from '../contract/schemas';
 import type { Diagnostic, ExtractionProvenance, PatchOutput, PdfPageSpan } from '../contract/schemas';
 import { detail, get, node } from './dom';
-import {buildBriefText,formatAnalysisJson,formatQuestions} from './exports';
+import {formatAnalysisJson,formatQuestions} from './exports';
 import {verifiedDiagnostics} from '../engine/verify';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 const status={ok:{label:'Confirmed',icon:'✓',className:'confirmed'},warning:{label:'Unclear',icon:'~',className:'unclear'},error:{label:'Missing',icon:'!',className:'missing'}};
@@ -52,8 +55,16 @@ function renderReadiness(r:Analysis):void{
 export function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,provenance?:ExtractionProvenance):void{
   const host=get('#panel-review');host.replaceChildren();
   const heading=node('div','panel-heading');heading.append(node('h3','','What the request tells us'),node('span','panel-subtitle',`${r.diagnostics.filter(d=>d.status==='ok').length} confirmed · ${r.diagnostics.filter(d=>d.status==='warning').length} unclear · ${r.diagnostics.filter(d=>d.status==='error').length} missing`));host.append(heading);
-  const pdfPages=provenance?.format==='pdf'?provenance.pdf?.pages:undefined;
-  for(const d of verifiedDiagnostics(r.source,r.diagnostics))host.append(diagnosticRow(d,r.source,select,onRead,pdfPages));
+  const verified=verifiedDiagnostics(r.source,r.diagnostics);
+  const filters=node('div','review-filters');filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter findings');
+  const count=node('p','brief-note');count.id='filter-result-count';count.setAttribute('role','status');
+  const list=node('div');list.id='finding-list';const rows=verified.map(d=>({d,row:diagnosticRow(d,r.source,select,onRead,provenance?.format==='pdf'?provenance.pdf?.pages:undefined)}));
+  const options:[ReviewFilter,string][]=[['all','All'],['ok','Confirmed'],['warning','Unclear'],['error','Missing']];
+  const buttons:HTMLButtonElement[]=[];
+  const apply=(filter:ReviewFilter)=>{host.dataset.reviewFilter=filter;let shown=0;for(const {d,row} of rows){row.hidden=!matchesFilter(d,filter);if(!row.hidden)shown++;}buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(options[i]![0]===filter)));count.textContent=shown?`${shown} of ${rows.length} findings shown.`:'No findings match this filter. Choose All to see the full review.';};
+  for(const [filter,label] of options){const button=node('button','secondary-button',`${label} (${verified.filter(d=>matchesFilter(d,filter)).length})`);button.id=`review-filter-${filter}`;button.type='button';button.setAttribute('aria-controls','finding-list');button.addEventListener('click',()=>apply(filter));buttons.push(button);filters.append(button);}
+  list.append(...rows.map(item=>item.row));host.append(filters,count,list);
+  const prior=host.dataset.reviewFilter;apply(options.some(([key])=>key===prior)?prior as ReviewFilter:'all');
 }
 
 async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement):Promise<void>{
@@ -73,19 +84,9 @@ function downloadJson(r:Analysis,feedback:HTMLElement,provenance?:ExtractionProv
     feedback.textContent='Could not export analysis JSON.';
   }
 }
-function renderBrief(r:Analysis,provenance?:ExtractionProvenance):void{
-  const host=get('#panel-brief');host.replaceChildren();
-  const heading=node('div','panel-heading');heading.append(node('h3','','Your source-bound draft'),node('span','panel-subtitle','Quotes, blanks & unresolved context'));host.append(heading);
-  host.append(node('p','brief-note','Field values use verified source quotes or To be confirmed. Labelled advisory context is not confirmed scope. You may edit the copy below; your edits do not change engine evidence, readiness or the gate.'));
-  const label=node('label','brief-label','EDITABLE BRIEF');label.htmlFor='brief-text';
-  const textarea=node('textarea','brief-text');textarea.id='brief-text';textarea.value=buildBriefText(r);textarea.rows=15;
-  const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');
-  const copyButton=node('button','','Copy brief ↗');copyButton.type='button';copyButton.addEventListener('click',()=>{void copy(textarea,feedback);});
-  const downloadButton=node('button','secondary-button','Download JSON');downloadButton.type='button';downloadButton.id='download-json';downloadButton.addEventListener('click',()=>{downloadJson(r,feedback,provenance);});
-  const actions=node('div','question-copy-actions');actions.append(copyButton,downloadButton);
-  const editTag=node('p','manual-edit-note','Generated from verified source quotes; annotations remain unresolved.');editTag.id='brief-edit-status';editTag.setAttribute('role','status');textarea.addEventListener('input',()=>{editTag.textContent='Filled by you · manual edits do not alter the original, evidence or readiness.';textarea.dataset.edited='true';});
-  const area=node('div','brief-area');area.append(label,textarea,editTag,actions,feedback);host.append(area);
-  const sources=detail('Evidence behind this draft',r.brief.fields.map(f=>`${labels[f.slot]??f.slot}: ${f.status==='settled'?f.evidenceIds.join(', '):'To be confirmed'}`));host.append(sources);
+function renderBrief(r:Analysis,select:(start:number,end:number)=>void,preserve:boolean,provenance?:ExtractionProvenance):void{
+ const host=get('#panel-brief');host.replaceChildren();
+ renderStructuredBrief(host,r,select,preserve,provenance,(text,feedback)=>{void copy(text,feedback);},feedback=>downloadJson(r,feedback,provenance));
 }
 function renderQuestions(r:Analysis):void{
   const host=get('#panel-questions');host.replaceChildren();
@@ -101,13 +102,13 @@ function renderQuestions(r:Analysis):void{
   if(r.questions.length){const area=node('div','question-export');const label=node('label','field-label','TOP FIVE · COPYABLE QUESTIONS');label.htmlFor='question-copy-text';const text=node('textarea');text.id='question-copy-text';text.readOnly=true;text.value=formatQuestions(r,'chat');text.rows=7;const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');const actions=node('div','question-copy-actions');for(const [format,title] of [['chat','Copy as chat'],['markdown','Copy Markdown'],['text','Copy plain text']] as const){const button=node('button','secondary-button',title);button.type='button';button.id=`copy-questions-${format}`;button.addEventListener('click',()=>{text.value=formatQuestions(r,format);void copy(text,feedback);});actions.append(button);}area.append(label,text,actions,feedback);host.append(area);}
   if(!r.questions.length)host.append(node('p','brief-note','No unanswered configured decision questions. Check any human-read blockers separately.'));
 }
-export function renderResults(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,preserveDraft=false,provenance?:ExtractionProvenance):void{
-  const wasEdited=preserveDraft&&document.querySelector<HTMLTextAreaElement>('#brief-text')?.dataset.edited==='true';
-  const draft=preserveDraft?document.querySelector<HTMLTextAreaElement>('#brief-text')?.value:undefined;
+export function renderResults(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,preserveDraft=false,provenance?:ExtractionProvenance,changeView?:ChangeView):void{
   get('#results').hidden=false;get('#stale-note').hidden=true;
   get('#review-count').textContent=String(r.diagnostics.length);get('#question-count').textContent=String(r.questions.length);
-  renderReadiness(r);renderReview(r,select,onRead,provenance);renderBrief(r,provenance);renderQuestions(r);
-  if(draft!==undefined){const textarea=get<HTMLTextAreaElement>('#brief-text');if(textarea.value!==draft||wasEdited){textarea.value=draft;textarea.dispatchEvent(new Event('input'));}}
+  renderReadiness(r);renderReview(r,select,onRead,provenance);renderBrief(r,select,preserveDraft,provenance);renderQuestions(r);
+  const ledger=document.querySelector<HTMLElement>('#panel-ledger');if(ledger)renderLedger(ledger,r,select,provenance);
+  const changes=document.querySelector<HTMLElement>('#panel-changes');if(changes)renderScopeChanges(changes,changeView,select);
+  const mapping=document.querySelector<HTMLElement>('#reply-mapping');if(mapping)renderReplyMapping(mapping,changeView,select);
   const ignored=get('#ignored');ignored.replaceChildren();
   const details=detail(`Ignored · ${r.ignored.length} spans`,r.ignored.length?r.ignored.map(s=>`“${s.text}” [${s.start}, ${s.end}) — greeting or politeness`):['No greetings or politeness spans were ignored. Grammatical filler tokens are excluded from residue, not treated as client evidence.']);ignored.append(details);
 }

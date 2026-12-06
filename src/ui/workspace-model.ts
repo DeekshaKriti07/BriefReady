@@ -1,0 +1,41 @@
+import {z} from 'zod';
+import {QuoteSchema,type Analysis,type PatchOutput,type Diagnostic} from '../contract/schemas';
+export const slotLabels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
+export type ReviewFilter='all'|Diagnostic['status'];
+export const matchesFilter=(finding:Diagnostic,filter:ReviewFilter):boolean=>filter==='all'||finding.status===filter;
+export function verifiedFieldEvidence(analysis:Analysis,slot:string,ids:string[]):Diagnostic[]{
+ return analysis.diagnostics.filter(d=>ids.includes(d.id)&&d.slot===slot&&d.status==='ok'&&d.quote&&analysis.source.slice(d.quote.start,d.quote.end)===d.quote.text);
+}
+const ConflictFeedSchema=z.array(z.strictObject({id:z.string().min(1),slot:z.string().min(1),evidence:z.array(z.strictObject({diagnosticId:z.string().min(1),quote:QuoteSchema})).min(2)}));
+export type UIConflict=z.infer<typeof ConflictFeedSchema>[number];
+export interface ConflictFeed {state:'unavailable'|'invalid'|'available';conflicts:UIConflict[]}
+/** Display adapter only: never derives conflicts, picks a winner, or modifies readiness. */
+export function conflictFeed(analysis:Analysis):ConflictFeed{
+ const raw=(analysis as unknown as Record<string,unknown>).conflicts;
+ if(raw===undefined)return {state:'unavailable',conflicts:[]};
+ const parsed=ConflictFeedSchema.safeParse(raw);
+ if(!parsed.success)return {state:'invalid',conflicts:[]};
+ const valid=parsed.data.every(c=>analysis.brief.fields.some(f=>f.slot===c.slot&&f.status==='unresolved')&&c.evidence.every(e=>{
+  const d=analysis.diagnostics.find(d=>d.id===e.diagnosticId);
+  return d?.slot===c.slot&&d.quote?.start===e.quote.start&&d.quote?.end===e.quote.end&&d.quote?.text===e.quote.text&&analysis.source.slice(e.quote.start,e.quote.end)===e.quote.text;
+ }));
+ return valid?{state:'available',conflicts:parsed.data}:{state:'invalid',conflicts:[]};
+}
+const MappingSchema=z.discriminatedUnion('status',[
+ z.strictObject({status:z.literal('mapped'),mappings:z.array(z.strictObject({slot:z.string(),questionRuleId:z.string(),diagnosticIds:z.array(z.string()).min(1)})).min(1)}),
+ z.strictObject({status:z.literal('ambiguous'),candidateSlots:z.array(z.string()).min(1),diagnosticIds:z.array(z.string()).min(1)}),
+ z.strictObject({status:z.literal('unmapped'),diagnosticIds:z.array(z.string())}),
+]);
+export function replyFeed(patch:PatchOutput,before:Analysis):{state:'unavailable'|'invalid'|'available';mapping?:z.infer<typeof MappingSchema>}{
+ const raw=(patch as unknown as Record<string,unknown>).replyMapping;
+ if(raw===undefined)return {state:'unavailable'};
+ const parsed=MappingSchema.safeParse(raw);if(!parsed.success)return {state:'invalid'};
+ const m=parsed.data,ids=m.status==='mapped'?m.mappings.flatMap(x=>x.diagnosticIds):m.diagnosticIds;
+ const inReply=patch.source.startsWith(before.source+'\n')&&ids.every(id=>{const q=patch.analysis.diagnostics.find(d=>d.id===id)?.quote;return q&&q.start>=before.source.length+1&&patch.source.slice(q.start,q.end)===q.text;});
+ if(!inReply)return {state:'invalid'};
+ if(m.status==='mapped'&&!m.mappings.every(item=>[...before.questions,...patch.analysis.questions].some(q=>q.slot===item.slot&&q.ruleId===item.questionRuleId)&&patch.brief.fields.some(f=>f.slot===item.slot&&f.status==='settled')&&item.diagnosticIds.every(id=>patch.analysis.diagnostics.some(d=>d.id===id&&d.slot===item.slot&&d.status==='ok'))))return {state:'invalid'};
+ return {state:'available',mapping:m};
+}
+export interface DraftField {slot:string;value:string;generated:string;edited:boolean;evidenceIds:string[]}
+export function draftFields(analysis:Analysis):DraftField[]{return analysis.brief.fields.map(f=>({slot:f.slot,value:f.status==='settled'?f.value:'',generated:f.value,edited:false,evidenceIds:[...f.evidenceIds]}));}
+export function draftFieldText(field:DraftField):string{return `${slotLabels[field.slot]??field.slot}: ${field.value||'To be confirmed'}${field.edited?' [Filled by you; not verified evidence]':''}`;}
