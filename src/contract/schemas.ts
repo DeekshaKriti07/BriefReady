@@ -76,23 +76,253 @@ export const AnalyzeOptionsSchema = z.strictObject({
   declaredContentOwner: z.boolean().optional(),
   referenceDate: z.iso.date().optional(),
 });
+function validateAnalysisInvariants(
+  data: {
+    source: string;
+    diagnostics: z.infer<typeof DiagnosticSchema>[];
+    ignored: z.infer<typeof QuoteSchema>[];
+    conflicts?: z.infer<typeof ConflictSchema>[];
+    brief: z.infer<typeof BriefSchema>;
+    settled: number;
+    total: number;
+    percent: number;
+    gate: 'READY' | 'BLOCKED';
+    blockers: string[];
+  },
+  ctx: z.RefinementCtx,
+  settledPath: (string | number)[],
+  gatePath: (string | number)[],
+): void {
+  const spans = [...data.diagnostics.flatMap(d => d.quote ? [d.quote] : []), ...data.ignored];
+  if (spans.some(q => data.source.slice(q.start, q.end) !== q.text || q.end > data.source.length))
+    ctx.addIssue({ code: 'custom', path: ['diagnostics'], message: 'Every quote must equal its exact source substring' });
+  if (data.conflicts?.some(conflict => conflict.evidence.some(item => data.source.slice(item.quote.start, item.quote.end) !== item.quote.text)))
+    ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Every conflict quote must equal its exact source substring' });
+  if (data.conflicts?.some(conflict => data.brief.fields.find(field => field.slot === conflict.slot)?.status !== 'unresolved'))
+    ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Conflicted fields must remain unresolved' });
+  if (data.total !== data.brief.fields.length || data.settled !== data.brief.fields.filter(f => f.status === 'settled').length || data.percent !== Math.round(100 * data.settled / data.total))
+    ctx.addIssue({ code: 'custom', path: settledPath, message: 'Readiness must reflect settled brief decisions' });
+  if ((data.gate === 'READY') !== (data.blockers.length === 0))
+    ctx.addIssue({ code: 'custom', path: gatePath, message: 'Gate must agree with blocker list' });
+}
+
 export const AnalysisSchema = z.strictObject({
   source: SourceText, packId: z.enum(['website', 'general']), diagnostics: z.array(DiagnosticSchema),
   ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
   settled: Count, total: z.number().int().positive(), percent: z.number().int().min(0).max(100),
   blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
-}).superRefine((result, ctx) => {
-  const spans = [...result.diagnostics.flatMap(d => d.quote ? [d.quote] : []), ...result.ignored];
-  if (spans.some(q => result.source.slice(q.start, q.end) !== q.text || q.end > result.source.length))
-    ctx.addIssue({ code: 'custom', path: ['diagnostics'], message: 'Every quote must equal its exact source substring' });
-  if (result.conflicts.some(conflict => conflict.evidence.some(item => result.source.slice(item.quote.start, item.quote.end) !== item.quote.text)))
-    ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Every conflict quote must equal its exact source substring' });
-  if (result.conflicts.some(conflict => result.brief.fields.find(field => field.slot === conflict.slot)?.status !== 'unresolved'))
-    ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Conflicted fields must remain unresolved' });
-  if (result.total !== result.brief.fields.length || result.settled !== result.brief.fields.filter(f => f.status === 'settled').length || result.percent !== Math.round(100 * result.settled / result.total))
-    ctx.addIssue({ code: 'custom', path: ['settled'], message: 'Readiness must reflect settled brief decisions' });
-  if ((result.gate === 'READY') !== (result.blockers.length === 0))
-    ctx.addIssue({ code: 'custom', path: ['gate'], message: 'Gate must agree with blocker list' });
+}).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
+
+export const ExtractionFormatSchema = z.enum(['txt', 'md', 'docx', 'pdf']);
+export const ExtractionMethodSchema = z.enum(['utf8-text', 'mammoth-raw-text', 'pdfjs-text']);
+export const ExtractionTrustSchema = z.enum(['text-layer', 'ocr-unverified']);
+
+export const PdfPageSpanSchema = z.strictObject({
+  page: z.number().int().positive(),
+  start: Count,
+  end: Count,
+  hasText: z.boolean(),
+}).refine(p => p.end >= p.start, {
+  message: 'PDF page end offset must be >= start offset',
+  path: ['end'],
+});
+
+export type PdfPageSpan = z.infer<typeof PdfPageSpanSchema>;
+
+export function findPdfPagesForSpan(
+  span: { start: number; end: number },
+  pages: readonly PdfPageSpan[],
+): number[] {
+  return pages
+    .filter(p => p.hasText && span.start >= p.start && span.end <= p.end)
+    .map(p => p.page);
+}
+
+function validatePdfPageInvariants(
+  pages: readonly PdfPageSpan[],
+  pageCount: number | undefined,
+  sourceText: string | undefined,
+  ctx: z.RefinementCtx,
+  pagesPath: (string | number)[],
+  pageCountPath: (string | number)[],
+): void {
+  if (pageCount === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: pageCountPath,
+      message: 'PDF metadata must include pageCount',
+    });
+  } else if (pageCount !== pages.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: pageCountPath,
+      message: 'Page count must equal pages metadata length',
+    });
+  }
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i]!;
+    if (p.page !== i + 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...pagesPath, i, 'page'],
+        message: 'PDF page numbers must be unique, ordered, and contiguous from 1',
+      });
+    }
+    if ((sourceText !== undefined && p.end > sourceText.length) || (i > 0 && p.start < pages[i - 1]!.end)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...pagesPath, i, 'start'],
+        message: 'PDF page offsets must be ordered and within extracted text bounds',
+      });
+    }
+    if (p.hasText && (p.end <= p.start || (sourceText !== undefined && sourceText.slice(p.start, p.end).trim().length === 0))) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...pagesPath, i, 'hasText'],
+        message: 'PDF page with hasText=true must span non-empty text',
+      });
+    }
+    if (!p.hasText && p.end !== p.start) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...pagesPath, i, 'end'],
+        message: 'PDF page with hasText=false must have an empty offset span',
+      });
+    }
+  }
+}
+
+export const PdfSourceMetadataSchema = z.strictObject({
+  pageCount: z.number().int().positive().max(100),
+  pages: z.array(PdfPageSpanSchema).min(1).max(100),
+}).superRefine((meta, ctx) => {
+  validatePdfPageInvariants(meta.pages, meta.pageCount, undefined, ctx, ['pages'], ['pageCount']);
+});
+
+export const ExtractionProvenanceSchema = z.strictObject({
+  format: ExtractionFormatSchema,
+  pdf: PdfSourceMetadataSchema.optional(),
+}).superRefine((p, ctx) => {
+  if (p.format === 'pdf' && !p.pdf) {
+    ctx.addIssue({ code: 'custom', path: ['pdf'], message: 'PDF provenance requires pdf page metadata' });
+  }
+  if (p.format !== 'pdf' && p.pdf !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['pdf'], message: 'Non-PDF provenance must not include pdf page metadata' });
+  }
+});
+
+export const EvidencePageReferenceSchema = z.strictObject({
+  diagnosticId: Id,
+  quote: QuoteSchema,
+  pages: z.array(z.number().int().positive()),
+});
+
+export const PdfExportProvenanceSchema = z.strictObject({
+  format: z.literal('pdf'),
+  pageCount: z.number().int().positive().max(100),
+  pages: z.array(PdfPageSpanSchema).min(1).max(100),
+  evidencePages: z.array(EvidencePageReferenceSchema),
+});
+
+export const ReadinessSchema = z.strictObject({
+  settled: Count,
+  total: z.number().int().positive(),
+  percent: z.number().int().min(0).max(100),
+  gate: z.enum(['READY', 'BLOCKED']),
+});
+
+export const JsonExportSchema = z.strictObject({
+  schemaVersion: z.literal('1.1.0'),
+  packId: z.enum(['website', 'general']),
+  source: SourceText,
+  readiness: ReadinessSchema,
+  blockers: z.array(Id),
+  brief: BriefSchema,
+  diagnostics: z.array(DiagnosticSchema),
+  ignored: z.array(QuoteSchema),
+  questions: z.array(QuestionSchema),
+  sourceProvenance: PdfExportProvenanceSchema.optional(),
+}).superRefine((data, ctx) => {
+  validateAnalysisInvariants({ ...data, ...data.readiness }, ctx, ['readiness', 'settled'], ['readiness', 'gate']);
+  const byId = new Map(data.diagnostics.map(d => [d.id, d]));
+  for (const [index, field] of data.brief.fields.entries()) {
+    if (field.status !== 'settled') continue;
+    const valid = field.evidenceIds.every(id => {
+      const d = byId.get(id);
+      return d?.status === 'ok' && d.slot === field.slot && d.quote?.text === field.value;
+    });
+    if (!valid)
+      ctx.addIssue({ code: 'custom', path: ['brief', 'fields', index, 'evidenceIds'], message: 'Settled brief field must match verified ok diagnostic evidence' });
+  }
+  for (const [index, item] of data.brief.checklist.entries()) {
+    const valid = item.evidenceIds.every(id => {
+      const d = byId.get(id);
+      return d?.status === 'ok' && d.quote?.text === item.text;
+    });
+    if (!valid)
+      ctx.addIssue({ code: 'custom', path: ['brief', 'checklist', index, 'evidenceIds'], message: 'Checklist item must match verified ok diagnostic evidence' });
+  }
+  if (!data.sourceProvenance) return;
+  const prov = data.sourceProvenance;
+  validatePdfPageInvariants(
+    prov.pages,
+    prov.pageCount,
+    data.source,
+    ctx,
+    ['sourceProvenance', 'pages'],
+    ['sourceProvenance', 'pageCount'],
+  );
+  const quotedDiagnostics = data.diagnostics.filter(d => d.quote !== undefined);
+  if (prov.evidencePages.length !== quotedDiagnostics.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['sourceProvenance', 'evidencePages'],
+      message: 'Evidence page references must match every quoted diagnostic',
+    });
+  }
+  const seenRefIds = new Set<string>();
+  for (const [index, ref] of prov.evidencePages.entries()) {
+    if (seenRefIds.has(ref.diagnosticId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sourceProvenance', 'evidencePages', index, 'diagnosticId'],
+        message: 'Duplicate evidence page reference diagnostic ID',
+      });
+    }
+    seenRefIds.add(ref.diagnosticId);
+    const diagnostic = byId.get(ref.diagnosticId);
+    if (!diagnostic || !diagnostic.quote) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sourceProvenance', 'evidencePages', index, 'diagnosticId'],
+        message: 'Evidence page reference must correspond to an actual quoted diagnostic',
+      });
+      continue;
+    }
+    if (
+      ref.quote.start !== diagnostic.quote.start ||
+      ref.quote.end !== diagnostic.quote.end ||
+      ref.quote.text !== diagnostic.quote.text
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sourceProvenance', 'evidencePages', index, 'quote'],
+        message: 'Evidence page reference quote must match the diagnostic quote',
+      });
+      continue;
+    }
+    const expectedPages = findPdfPagesForSpan(ref.quote, prov.pages);
+    if (
+      ref.pages.length !== expectedPages.length ||
+      ref.pages.some((pageNum, i) => pageNum !== expectedPages[i])
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sourceProvenance', 'evidencePages', index, 'pages'],
+        message: 'Evidence page reference pages must match the PDF pages completely containing the quote',
+      });
+    }
+  }
 });
 export const ReviewInputSchema = z.strictObject({
   source: SourceText, options: AnalyzeOptionsSchema.default({}), readByYouIds: z.array(Id).max(20000).default([]),
@@ -139,6 +369,61 @@ export const PatchOutputSchema = PatchResultSchema.safeExtend({
   if (result.source !== result.analysis.source || result.gate !== result.analysis.gate || JSON.stringify(result.brief) !== JSON.stringify(result.analysis.brief) || JSON.stringify(result.blockers) !== JSON.stringify(result.analysis.blockers))
     ctx.addIssue({ code: 'custom', path: ['analysis'], message: 'Patch summary must agree with updated analysis' });
 });
+
+export const ExtractionResultSchema = z.strictObject({
+  filename: z.string().min(1),
+  format: ExtractionFormatSchema,
+  method: ExtractionMethodSchema,
+  text: SourceText,
+  trust: ExtractionTrustSchema,
+  humanReviewed: z.boolean(),
+  metadata: z.strictObject({
+    byteLength: Count,
+    characterCount: z.number().int().positive().max(20000),
+    bomStripped: z.boolean(),
+    lineEndings: z.enum(['lf', 'crlf', 'cr', 'mixed', 'none']),
+    pageCount: z.number().int().positive().max(100).optional(),
+    pages: z.array(PdfPageSpanSchema).min(1).max(100).optional(),
+  }),
+  warnings: z.array(z.string().min(1)),
+}).superRefine((result, ctx) => {
+  if (result.metadata.characterCount !== result.text.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['metadata', 'characterCount'],
+      message: 'Character count must equal UTF-16 text length',
+    });
+  }
+  const { pages, pageCount } = result.metadata;
+  if (result.format === 'pdf') {
+    if (!pages) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['metadata', 'pages'],
+        message: 'PDF extraction results must include page metadata',
+      });
+    }
+    if (pageCount === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['metadata', 'pageCount'],
+        message: 'PDF extraction results must include pageCount',
+      });
+    }
+    if (!pages) return;
+  }
+  if (result.format !== 'pdf' && (pages !== undefined || pageCount !== undefined)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['metadata', 'pages'],
+      message: 'PDF page metadata is only valid for pdf extractions',
+    });
+    return;
+  }
+  if (!pages) return;
+  validatePdfPageInvariants(pages, pageCount, result.text, ctx, ['metadata', 'pages'], ['metadata', 'pageCount']);
+});
+
 export type AnalyzeOptions = z.infer<typeof AnalyzeOptionsSchema>;
 export type Analysis = z.infer<typeof AnalysisSchema>;
 export type ReviewInput = z.infer<typeof ReviewInputSchema>;
@@ -154,3 +439,10 @@ export type Pack = z.infer<typeof PackSchema>;
 export type Brief = z.infer<typeof BriefSchema>;
 export type Question = z.infer<typeof QuestionSchema>;
 export type PatchResult = z.infer<typeof PatchResultSchema>;
+export type JsonExport = z.infer<typeof JsonExportSchema>;
+export type ExtractionFormat = z.infer<typeof ExtractionFormatSchema>;
+export type ExtractionResult = z.infer<typeof ExtractionResultSchema>;
+export type PdfSourceMetadata = z.infer<typeof PdfSourceMetadataSchema>;
+export type ExtractionProvenance = z.infer<typeof ExtractionProvenanceSchema>;
+export type EvidencePageReference = z.infer<typeof EvidencePageReferenceSchema>;
+export type PdfExportProvenance = z.infer<typeof PdfExportProvenanceSchema>;
