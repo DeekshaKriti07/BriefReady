@@ -1,0 +1,28 @@
+/* Additive only: the OS arrow, text caret and hover cursors remain untouched. */
+.pixel-trail {
+  position: fixed;
+  inset: auto;
+  z-index: 2147483646;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+  opacity: var(--pixel-trail-opacity, 0.78);
+}
+.pixel-trail__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* BriefReady's cream/oat surfaces stay intact; a lighter accent matches the site. */
+body[data-build="core"] .pixel-trail {
+  --pixel-trail-opacity: 0.52;
+}
+/* JS also prevents mounting; these rules are a defensive, immediate fallback. */
+@media (prefers-reduced-motion: reduce), (hover: none), (pointer: coarse) {
+  .pixel-trail { display: none; }
+}
+@media print {
+  .pixel-trail { display: none; }
+}
