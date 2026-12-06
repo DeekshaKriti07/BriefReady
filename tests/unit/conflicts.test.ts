@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ConflictSchema, type Diagnostic } from '../../src/contract/schemas';
 import { detectConflicts } from '../../src/engine/conflicts';
-import { loadPack } from '../../src/engine/analyze';
+import { analyze, loadPack } from '../../src/engine/analyze';
 
 function confirmed(id: string, slot: string, text: string, start: number): Diagnostic {
   return {
@@ -13,6 +13,10 @@ function confirmed(id: string, slot: string, text: string, start: number): Diagn
     trace: ['verified test evidence'],
     dependencies: [],
   };
+}
+
+function analysisField(source: string, slot: string) {
+  return analyze(source).brief.fields.find(field => field.slot === slot);
 }
 
 describe('deterministic conflict detection', () => {
@@ -50,6 +54,55 @@ describe('deterministic conflict detection', () => {
       confirmed('pages-a', 'pages', '5 pages', 0),
       confirmed('pages-b', 'pages', '5 PAGES', 20),
     ])).toEqual([]);
+  });
+
+  it.each([
+    ['website. 5 page. 5 pages.'],
+    ['website. 05 pages. 5 pages.'],
+    ['website. 5 pages. 5 pages: home, about, services, contact, blog.'],
+  ])('normalizes equivalent page counts without creating a conflict: %s', source => {
+    const result = analyze(source);
+    expect(result.conflicts.filter(conflict => conflict.slot === 'pages')).toEqual([]);
+    expect(analysisField(source, 'pages')?.status).toBe('settled');
+  });
+
+  it.each([
+    ['website. Due 20 Dec. Need by 20 Dec.'],
+    ['website. Due 20 Dec. Need by 20 December.'],
+  ])('normalizes equivalent deadlines without creating a conflict: %s', source => {
+    const result = analyze(source);
+    expect(result.conflicts.filter(conflict => conflict.slot === 'deadline')).toEqual([]);
+    expect(analysisField(source, 'deadline')?.status).toBe('settled');
+  });
+
+  it('keeps genuinely different dates unresolved with exact competing quotes', () => {
+    const source = 'website. Due 20 Dec. Need by 21 Dec.';
+    const result = analyze(source);
+    const conflict = result.conflicts.find(item => item.slot === 'deadline');
+    expect(conflict?.evidence.map(item => item.quote.text)).toEqual(['Due 20 Dec', 'Need by 21 Dec']);
+    expect(analysisField(source, 'deadline')?.status).toBe('unresolved');
+  });
+
+  it('does not treat a negated page count as a positive competing claim', () => {
+    const source = 'website. 5 pages. Not 8 pages.';
+    const result = analyze(source);
+    expect(result.conflicts.filter(conflict => conflict.slot === 'pages')).toEqual([]);
+    expect(analysisField(source, 'pages')).toMatchObject({ status: 'settled', value: '5 pages' });
+    expect(result.diagnostics.find(diagnostic => diagnostic.quote?.text === '8 pages')?.polarity).toBe('negated');
+  });
+
+  it('treats separate feature lists as compatible additions', () => {
+    const result = analyze('website. Include search and login. Include chat and checkout.');
+    expect(result.conflicts.filter(conflict => conflict.slot === 'features')).toEqual([]);
+    expect(result.diagnostics.filter(diagnostic=>diagnostic.slot==='features'&&diagnostic.quote).map(diagnostic=>diagnostic.quote!.text)).toEqual(['search and login','chat and checkout']);
+  });
+
+  it('marks explicit alternatives as hedged evidence rather than settling one option', () => {
+    const result = analyze('website. 5 or 6 pages.');
+    expect(analysisField(result.source, 'pages')?.status).toBe('unresolved');
+    const alternative = result.diagnostics.find(diagnostic => diagnostic.slot === 'pages' && diagnostic.quote);
+    expect(alternative).toMatchObject({ status: 'warning', polarity: 'hedged' });
+    expect(alternative?.quote?.text).toBe('5 or 6 pages');
   });
 
   it('compares the decision value rather than incidental quote wording', () => {

@@ -32,6 +32,41 @@ describe('client reply to question mapping', () => {
     expect(result.afterSettled).toBe(result.beforeSettled);
   });
 
+  it.each(['5 or 6 pages', '5 pages. 8 pages.'])(
+    'keeps competing page answers ambiguous and Pages unresolved: %s',
+    reply => {
+      const result = applyPatch({ source: 'website', reply, replyAuthor: 'client' });
+      expect(result.replyMapping.status).toBe('ambiguous');
+      expect(result.analysis.brief.fields.find(field => field.slot === 'pages')?.status).toBe('unresolved');
+      expect(result.afterSettled).toBe(result.beforeSettled);
+    },
+  );
+
+  it('maps independent answers to separate applicable questions', () => {
+    const result = applyPatch({ source: 'website', reply: '5 pages. Need by 20 Dec.', replyAuthor: 'client' });
+    expect(result.replyMapping.status).toBe('mapped');
+    if (result.replyMapping.status !== 'mapped') throw new Error('Expected mapped reply');
+    expect(result.replyMapping.mappings.map(mapping => mapping.slot).sort()).toEqual(['deadline', 'pages']);
+    expect(result.analysis.brief.fields.find(field => field.slot === 'pages')?.status).toBe('settled');
+    expect(result.analysis.brief.fields.find(field => field.slot === 'deadline')?.status).toBe('settled');
+  });
+
+  it('maps an explicit answer while retaining the unclear portion of a mixed reply', () => {
+    const result = applyPatch({ source: 'website', reply: '5 pages. soon.', replyAuthor: 'client' });
+    expect(result.replyMapping.status).toBe('mapped');
+    if (result.replyMapping.status !== 'mapped') throw new Error('Expected mapped reply');
+    expect(result.replyMapping.mappings.map(mapping => mapping.slot)).toEqual(['pages']);
+    expect(result.replyMapping.unresolved).toEqual([{ slot: 'deadline', diagnosticIds: ['BR-203:17:21'], reason: 'ambiguous' }]);
+    expect(result.analysis.brief.fields.find(field => field.slot === 'pages')?.status).toBe('settled');
+    expect(result.analysis.brief.fields.find(field => field.slot === 'deadline')?.status).toBe('unresolved');
+  });
+
+  it.each(['yes', 'sure', 'same as before'])('does not invent a mapping from an acknowledgement: %s', reply => {
+    const result = applyPatch({ source: 'website', reply, replyAuthor: 'client' });
+    expect(result.replyMapping.status).toBe('unmapped');
+    expect(result.afterSettled).toBe(result.beforeSettled);
+  });
+
   it('keeps unrecognized reply wording unmapped', () => {
     const result = applyPatch({ source: 'website', reply: 'quux', replyAuthor: 'client' });
     expect(result.replyMapping).toEqual({ status: 'unmapped', diagnosticIds: ['BR-000:8:12'] });

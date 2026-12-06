@@ -43,7 +43,8 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
       if(match.relative&&!options.referenceDate){status='warning';trace.push('Relative deadline requires a user-entered reference date');}
       cover(match.coverageStart??match.start,match.end);guarded.covered.forEach(t=>covered.add(t.start));
       const q=quote(source,match.start,match.end);
-      diagnostics.push({id:id(match.rule.id,q.start,q.end),ruleId:match.rule.id,slot:match.rule.slot,status,quote:q,trace,dependencies:match.rule.dependsOn??[]});
+      const polarity=guarded.negated?'negated' as const:guarded.hedged?'hedged' as const:undefined;
+      diagnostics.push({id:id(match.rule.id,q.start,q.end),ruleId:match.rule.id,slot:match.rule.slot,status,quote:q,trace,dependencies:match.rule.dependsOn??[],...(polarity?{polarity}:{})});
       if(match.relative&&!options.referenceDate)diagnostics.push({id:id('BR-401',q.start,q.end),ruleId:'BR-401',slot:'deadline',status:'warning',quote:q,trace:['BR-401: no user-entered reference date; deadline remains unsettled'],dependencies:[]});
       if((match.featureCount??0)>pack.settings.simpleFeatureThreshold){
         const simple=matches.find(m=>m.rule.id==='BR-201'&&source.slice(m.start,m.end).toLowerCase()==='simple');
@@ -71,6 +72,7 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   const conflicts=detectConflicts(pack,verified);
   const brief=compile(pack,verified,conflicts);
   const settled=brief.fields.filter(f=>f.status==='settled').length;const total=brief.fields.length;
-  const blockers=[...brief.fields.filter(f=>f.status==='unresolved').map(f=>f.slot),...conflicts.map(conflict=>conflict.id),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
-  return {source,packId:pack.id,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief),settled,total,percent:Math.round(100*settled/total),blockers,gate:blockers.length?'BLOCKED':'READY'};
+  const conflictedSlots=new Set(conflicts.map(conflict=>conflict.slot));
+  const blockers=[...brief.fields.filter(f=>f.status==='unresolved'&&!conflictedSlots.has(f.slot)).map(f=>f.slot),...conflicts.map(conflict=>conflict.id),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
+  return {source,packId:pack.id,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief,conflicts),settled,total,percent:Math.round(100*settled/total),blockers,gate:blockers.length?'BLOCKED':'READY'};
 }

@@ -7,9 +7,9 @@ import {verifiedDiagnostics} from '../engine/verify';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 const status={ok:{label:'Confirmed',icon:'✓',className:'confirmed'},warning:{label:'Unclear',icon:'~',className:'unclear'},error:{label:'Missing',icon:'!',className:'missing'}};
 
-export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,pdfPages?:readonly PdfPageSpan[]):HTMLElement{
+export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,pdfPages?:readonly PdfPageSpan[],conflicted=false):HTMLElement{
   const row=node('article',`diagnostic diagnostic-${d.status}`);row.id=`finding-${d.id}`;row.tabIndex=-1;const s=status[d.status];
-  const top=node('div','diagnostic-top');const badge=node('span',`diagnostic-badge ${s.className}`,`${s.icon} ${s.label}`);
+  const top=node('div','diagnostic-top');const badge=node('span',`diagnostic-badge ${s.className}`,conflicted&&d.status==='ok'?'↔ Verified wording':`${s.icon} ${s.label}`);
   top.append(badge,node('span','rule-id',d.ruleId),node('h4','',d.slot?labels[d.slot]??d.slot:'Human read needed'));row.append(top);
   if(d.quote){
     const q=node('blockquote','source-quote',`“${d.quote.text}”`);
@@ -51,9 +51,19 @@ function renderReadiness(r:Analysis):void{
 
 export function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,provenance?:ExtractionProvenance):void{
   const host=get('#panel-review');host.replaceChildren();
-  const heading=node('div','panel-heading');heading.append(node('h3','','What the request tells us'),node('span','panel-subtitle',`${r.diagnostics.filter(d=>d.status==='ok').length} confirmed · ${r.diagnostics.filter(d=>d.status==='warning').length} unclear · ${r.diagnostics.filter(d=>d.status==='error').length} missing`));host.append(heading);
+  const conflictedIds=new Set(r.conflicts.flatMap(conflict=>conflict.evidence.map(item=>item.diagnosticId)));
+  const heading=node('div','panel-heading');heading.append(node('h3','','What the request tells us'),node('span','panel-subtitle',`${r.diagnostics.filter(d=>d.status==='ok'&&!conflictedIds.has(d.id)).length} confirmed · ${conflictedIds.size} verified in conflict · ${r.diagnostics.filter(d=>d.status==='warning').length} unclear · ${r.diagnostics.filter(d=>d.status==='error').length} missing`));host.append(heading);
   const pdfPages=provenance?.format==='pdf'?provenance.pdf?.pages:undefined;
-  for(const d of verifiedDiagnostics(r.source,r.diagnostics))host.append(diagnosticRow(d,r.source,select,onRead,pdfPages));
+  for(const conflict of r.conflicts){
+    const card=node('section','diagnostic conflict-card');card.tabIndex=-1;
+    card.append(node('h4','',`${labels[conflict.slot]??conflict.slot} conflict`),node('p','missing-description','Verified wording points to competing values. No decision is selected; this field remains To be confirmed.'));
+    for(const evidence of conflict.evidence){
+      card.append(node('blockquote','source-quote',`“${evidence.quote.text}”`));
+      const position=node('button','position-button',`[${evidence.quote.start}, ${evidence.quote.end}) ↗`);position.type='button';position.addEventListener('click',()=>select(evidence.quote.start,evidence.quote.end));card.append(position);
+    }
+    host.append(card);
+  }
+  for(const d of verifiedDiagnostics(r.source,r.diagnostics))host.append(diagnosticRow(d,r.source,select,onRead,pdfPages,conflictedIds.has(d.id)));
 }
 
 async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement):Promise<void>{

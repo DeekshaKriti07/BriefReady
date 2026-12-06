@@ -10,7 +10,7 @@ export const QuoteSchema = z.strictObject({ text: z.string().min(1), start: Coun
 export const DiagnosticSchema = z.strictObject({
   id: Id, ruleId: RuleId, slot: Id.optional(), status: z.enum(['ok', 'warning', 'error']),
   quote: QuoteSchema.optional(), trace: z.array(z.string().min(1)).min(1), dependencies: z.array(Id),
-  readByYou: z.boolean().optional(),
+  readByYou: z.boolean().optional(), polarity: z.enum(['negated', 'hedged']).optional(),
 }).superRefine((d, ctx) => {
   if (d.status === 'error' ? d.quote !== undefined : d.quote === undefined)
     ctx.addIssue({ code: 'custom', path: ['quote'], message: 'Confirmed/Unclear require a quote; Missing must not have one' });
@@ -100,6 +100,23 @@ function validateAnalysisInvariants(
     ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Every conflict quote must equal its exact source substring' });
   if (data.conflicts?.some(conflict => data.brief.fields.find(field => field.slot === conflict.slot)?.status !== 'unresolved'))
     ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Conflicted fields must remain unresolved' });
+  const byId = new Map(data.diagnostics.map(diagnostic => [diagnostic.id, diagnostic]));
+  const conflictIds = new Set((data.conflicts ?? []).map(conflict => conflict.id));
+  for (const [index, blocker] of data.blockers.entries()) {
+    if (blocker.startsWith('conflict:') && !conflictIds.has(blocker))
+      ctx.addIssue({ code: 'custom', path: ['blockers', index], message: 'Conflict blocker must include its conflict explanation' });
+  }
+  for (const [index, conflict] of (data.conflicts ?? []).entries()) {
+    if (!data.blockers.includes(conflict.id))
+      ctx.addIssue({ code: 'custom', path: ['conflicts', index, 'id'], message: 'Every conflict must block readiness' });
+  }
+  for (const [conflictIndex, conflict] of (data.conflicts ?? []).entries()) {
+    for (const [evidenceIndex, evidence] of conflict.evidence.entries()) {
+      const diagnostic = byId.get(evidence.diagnosticId);
+      if (!diagnostic?.quote || diagnostic.slot !== conflict.slot || diagnostic.quote.start !== evidence.quote.start || diagnostic.quote.end !== evidence.quote.end || diagnostic.quote.text !== evidence.quote.text)
+        ctx.addIssue({ code: 'custom', path: ['conflicts', conflictIndex, 'evidence', evidenceIndex], message: 'Conflict evidence must match a diagnostic for the same slot' });
+    }
+  }
   if (data.total !== data.brief.fields.length || data.settled !== data.brief.fields.filter(f => f.status === 'settled').length || data.percent !== Math.round(100 * data.settled / data.total))
     ctx.addIssue({ code: 'custom', path: settledPath, message: 'Readiness must reflect settled brief decisions' });
   if ((data.gate === 'READY') !== (data.blockers.length === 0))
@@ -240,6 +257,7 @@ export const JsonExportSchema = z.strictObject({
   brief: BriefSchema,
   diagnostics: z.array(DiagnosticSchema),
   ignored: z.array(QuoteSchema),
+  conflicts: z.array(ConflictSchema),
   questions: z.array(QuestionSchema),
   sourceProvenance: PdfExportProvenanceSchema.optional(),
 }).superRefine((data, ctx) => {
@@ -341,8 +359,13 @@ const ReplyQuestionMappingSchema = z.strictObject({
   questionRuleId: RuleId,
   diagnosticIds: z.array(Id).min(1),
 });
+const UnresolvedReplyMappingSchema = z.strictObject({
+  slot: Id,
+  diagnosticIds: z.array(Id).min(1),
+  reason: z.enum(['ambiguous', 'conflict']),
+});
 export const ReplyMappingSchema = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('mapped'), mappings: z.array(ReplyQuestionMappingSchema).min(1) }),
+  z.strictObject({ status: z.literal('mapped'), mappings: z.array(ReplyQuestionMappingSchema).min(1), unresolved: z.array(UnresolvedReplyMappingSchema).min(1).optional() }),
   z.strictObject({ status: z.literal('ambiguous'), candidateSlots: z.array(Id).min(1), diagnosticIds: z.array(Id).min(1) }),
   z.strictObject({ status: z.literal('unmapped'), diagnosticIds: z.array(Id) }),
 ]);

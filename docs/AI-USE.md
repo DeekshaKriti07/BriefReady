@@ -9,3 +9,9 @@ The original project was preserved as a backup outside this edition. This archiv
 Only the supplied browser was used. No second browser, external upload, registry download, account change, public push or deployment occurred in this cleanup pass. Local QA is not a Playwright/remote CI pass. Current results, commands and limitations have a single source of truth: ../README.md.
 
 There are no generated raster artworks or videos in this edition. The retained 2D example consists of authored code/SVG/illustrative data; it never settles client facts. Font and runtime-library notices are included separately.
+
+## Incremental conflict and reply-mapping contribution
+
+AI assistance was used to inspect, design, implement and test the incremental conflict-detection and reply-mapping changes in PR #1. The contribution adds canonical scalar comparisons, negation-aware conflict handling, ambiguity-safe replies, conflict-specific questions, UI explanations and JSON conflict evidence. It was manually integrated with the existing JSON export and TXT/MD/PDF/DOCX extraction/provenance contracts rather than replacing them.
+
+This PR does not claim the complete multi-source intelligence layer. Source IDs, source roles, per-source reviewed-evidence eligibility and pack-version tracking are explicitly deferred to a separate design shared with the backend/extraction owner.
