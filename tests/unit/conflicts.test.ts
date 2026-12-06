@@ -52,9 +52,22 @@ describe('deterministic conflict detection', () => {
     ])).toEqual([]);
   });
 
+  it('compares the decision value rather than incidental quote wording', () => {
+    expect(detectConflicts(pack, [
+      confirmed('pages-a', 'pages', '5 pages', 0),
+      confirmed('pages-b', 'pages', '5 pages: home, about, services, contact, blog', 20),
+    ])).toEqual([]);
+  });
+
+  it('keeps a guarded competing value unresolved instead of trusting the confirmed value', () => {
+    const guarded = { ...confirmed('pages-b', 'pages', '8 pages', 20), status: 'warning' as const };
+    const conflict = detectConflicts(pack, [confirmed('pages-a', 'pages', '5 pages', 0), guarded]);
+    expect(conflict[0]?.evidence.map(item => item.quote.text)).toEqual(['5 pages', '8 pages']);
+  });
+
   it('ignores advisory slots and non-confirmed diagnostics', () => {
     const style = confirmed('style-a', 'style', 'modern', 0);
-    const warning = { ...confirmed('pages-a', 'pages', '5 pages', 10), status: 'warning' as const };
+    const warning = { ...confirmed('pages-a', 'pages', '5 pages', 10), ruleId: 'BR-401', status: 'warning' as const };
     expect(detectConflicts(pack, [style, confirmed('style-b', 'style', 'classic', 20), warning])).toEqual([]);
   });
 
