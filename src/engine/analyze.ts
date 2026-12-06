@@ -4,6 +4,7 @@ import { PackSchema } from '../contract/schemas';
 import type { Analysis, AnalyzeOptions, Diagnostic, Pack } from '../contract/schemas';
 import { compile } from '../compiler/compile';
 import {verifiedDiagnostics} from './verify';
+import { detectConflicts } from './conflicts';
 import { rank } from '../questions/rank';
 import { validateInput } from '../worker-bridge/input';
 import { guard, matchRules, resolveConflicts } from './match';
@@ -67,8 +68,9 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   const urgency=diagnostics.find(d=>d.ruleId==='BR-203'&&d.quote?.text.toLowerCase()==='asap');const dated=diagnostics.find(d=>d.ruleId==='BR-302'&&d.status==='ok'&&d.quote);
   if(urgency?.quote&&dated?.quote)diagnostics.push({id:id('BR-403',dated.quote.start,dated.quote.end),ruleId:'BR-403',slot:'deadline',status:'warning',quote:dated.quote,trace:['Urgency and an explicit date both appear; ask whether these expectations agree.',`Related urgency at [${urgency.quote.start}, ${urgency.quote.end})`],dependencies:[]});
   const verified=verifiedDiagnostics(source,diagnostics);
-  const brief=compile(pack,verified);
+  const conflicts=detectConflicts(pack,verified);
+  const brief=compile(pack,verified,conflicts);
   const settled=brief.fields.filter(f=>f.status==='settled').length;const total=brief.fields.length;
-  const blockers=[...brief.fields.filter(f=>f.status==='unresolved').map(f=>f.slot),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
-  return {source,packId:pack.id,diagnostics:verified,ignored,brief,questions:rank(pack,verified,brief),settled,total,percent:Math.round(100*settled/total),blockers,gate:blockers.length?'BLOCKED':'READY'};
+  const blockers=[...brief.fields.filter(f=>f.status==='unresolved').map(f=>f.slot),...conflicts.map(conflict=>conflict.id),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
+  return {source,packId:pack.id,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief),settled,total,percent:Math.round(100*settled/total),blockers,gate:blockers.length?'BLOCKED':'READY'};
 }

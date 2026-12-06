@@ -78,13 +78,17 @@ export const AnalyzeOptionsSchema = z.strictObject({
 });
 export const AnalysisSchema = z.strictObject({
   source: SourceText, packId: z.enum(['website', 'general']), diagnostics: z.array(DiagnosticSchema),
-  ignored: z.array(QuoteSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
+  ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
   settled: Count, total: z.number().int().positive(), percent: z.number().int().min(0).max(100),
   blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
 }).superRefine((result, ctx) => {
   const spans = [...result.diagnostics.flatMap(d => d.quote ? [d.quote] : []), ...result.ignored];
   if (spans.some(q => result.source.slice(q.start, q.end) !== q.text || q.end > result.source.length))
     ctx.addIssue({ code: 'custom', path: ['diagnostics'], message: 'Every quote must equal its exact source substring' });
+  if (result.conflicts.some(conflict => conflict.evidence.some(item => result.source.slice(item.quote.start, item.quote.end) !== item.quote.text)))
+    ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Every conflict quote must equal its exact source substring' });
+  if (result.conflicts.some(conflict => result.brief.fields.find(field => field.slot === conflict.slot)?.status !== 'unresolved'))
+    ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Conflicted fields must remain unresolved' });
   if (result.total !== result.brief.fields.length || result.settled !== result.brief.fields.filter(f => f.status === 'settled').length || result.percent !== Math.round(100 * result.settled / result.total))
     ctx.addIssue({ code: 'custom', path: ['settled'], message: 'Readiness must reflect settled brief decisions' });
   if ((result.gate === 'READY') !== (result.blockers.length === 0))

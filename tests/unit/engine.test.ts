@@ -38,6 +38,30 @@ describe('M1 floor golden — user supplied Example 1', () => {
   });
 });
 describe('M1 engine mechanisms — synthetic unit inputs, not corpus', () => {
+  it.each([
+    ['5 pages. 8 pages.', ['5 pages', '8 pages']],
+    ['8 pages. 5 pages.', ['8 pages', '5 pages']],
+  ])('keeps contradictory pages unresolved regardless of source order: %s', (source, quotes) => {
+    const r = analyze(`😀 ${source} website`);
+    expect(r.conflicts).toHaveLength(1);
+    expect(r.conflicts[0]?.slot).toBe('pages');
+    expect(r.conflicts[0]?.evidence.map(item => item.quote.text)).toEqual(quotes);
+    for (const item of r.conflicts[0]?.evidence ?? []) {
+      expect(r.source.slice(item.quote.start, item.quote.end)).toBe(item.quote.text);
+    }
+    expect(r.brief.fields.find(field => field.slot === 'pages')).toEqual({
+      slot: 'pages', status: 'unresolved', value: 'To be confirmed', evidenceIds: [],
+    });
+    expect(r.blockers).toContain('conflict:pages');
+    expect(r.gate).toBe('BLOCKED');
+  });
+
+  it('does not create a conflict for repeated identical confirmed values', () => {
+    const r = analyze('5 pages. 5 pages. website');
+    expect(r.conflicts).toEqual([]);
+    expect(r.brief.fields.find(field => field.slot === 'pages')?.status).toBe('settled');
+  });
+
   it('validates both packs at load time', () => {
     expect(PackSchema.safeParse(loadPack('website')).success).toBe(true);
     expect(PackSchema.safeParse(loadPack('general')).success).toBe(true);
