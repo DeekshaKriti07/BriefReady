@@ -7,6 +7,7 @@ import { ExtractionResultSchema } from '../../src/contract/schemas';
 import { analyze } from '../../src/engine/analyze';
 import { extractFile } from '../../src/extract/extract';
 import { configurePdfWorker, extractPdfBytes, MAX_PDF_PAGES } from '../../src/extract/pdf';
+import { provenanceFromExtraction } from '../../src/ui/provenance';
 
 vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url', async () => {
   const { resolve } = await import('node:path');
@@ -410,5 +411,249 @@ describe('PDF local text extraction via PDF.js', () => {
 
     expect(observed['tj-word-gap']!.extracted).toBe('5 pages');
     expect(observed['word-parts-tm-and-tj-kerning']!.extracted).toBe('website\nwebsite');
+  });
+});
+
+describe('Phase 4A PDF layout and letter-spacing investigation', () => {
+  async function inspectPdfContent(bytes: Uint8Array) {
+    const task = getDocument({ data: bytes.slice(), verbosity: VerbosityLevel.ERRORS, useWorkerFetch: false });
+    try {
+      const doc = await task.promise;
+      const page = await doc.getPage(1);
+      try {
+        const content = await page.getTextContent();
+        const items = content.items.flatMap(item =>
+          'str' in item
+            ? [
+                {
+                  str: item.str,
+                  dir: item.dir,
+                  transform: item.transform.map(n => Number(n.toFixed(2))),
+                  width: Number(item.width.toFixed(2)),
+                  height: Number(item.height.toFixed(2)),
+                  fontName: item.fontName,
+                  hasEOL: item.hasEOL,
+                },
+              ]
+            : [],
+        );
+        return { items, styles: content.styles };
+      } finally {
+        page.cleanup();
+      }
+    } finally {
+      await task.destroy();
+    }
+  }
+
+  it('inspects two-column interleaved stream order and geometry', async () => {
+    const stream = [
+      'BT /F1 12 Tf',
+      '1 0 0 1 50 750 Tm (PROJECT BRIEF) Tj',
+      '1 0 0 1 50 720 Tm (Build a website) Tj',
+      '1 0 0 1 340 720 Tm (Need by 20 Dec) Tj',
+      '1 0 0 1 50 702 Tm (5 pages) Tj',
+      '1 0 0 1 340 702 Tm (Budget: 5000 usd) Tj',
+      'ET',
+    ].join('\n');
+    const bytes = makePdf([{ rawStream: stream }]);
+    const { items, styles } = await inspectPdfContent(bytes);
+    const extracted = await extractPdfBytes('two-column.pdf', bytes);
+
+    // Current behavior interleaves left and right columns on the same baseline
+    expect(extracted.text).toBe(
+      'PROJECT BRIEF\nBuild a website Need by 20 Dec\n5 pages Budget: 5000 usd',
+    );
+    expect(Object.keys(styles).length).toBeGreaterThan(0);
+    // PDF.js emits a wide synthetic spacer item (height=0, width > 100) across the column gutter
+    const columnGapItem = items.find(i => i.str === ' ' && i.width > 100);
+    expect(columnGapItem).toBeDefined();
+    expect(columnGapItem?.height).toBe(0);
+  });
+
+  it('inspects decorative letter spacing via Tc and TJ arrays', async () => {
+    const stream = [
+      'BT /F1 12 Tf',
+      '3 Tc 1 0 0 1 50 720 Tm (WEBSITE) Tj',
+      '0 Tc 1 0 0 1 50 690 Tm [(W) -250 (E) -250 (B) -900 (P) -250 (A) -250 (G) -250 (E)] TJ',
+      'ET',
+    ].join('\n');
+    const bytes = makePdf([{ rawStream: stream }]);
+    const { items } = await inspectPdfContent(bytes);
+    const extracted = await extractPdfBytes('letter-spaced.pdf', bytes);
+
+    // Current PDF.js defaults insert spaces inside letter-spaced words when gap > 0.102 * fontSize
+    expect(extracted.text).toBe('W E B S I T E\nW E B P A G E');
+    expect(items[0]?.str).toBe('W E B S I T E');
+    const wordGapItem = items.find(i => i.str === ' ' && i.height === 0);
+    expect(wordGapItem?.width).toBeCloseTo(10.8, 1);
+  });
+});
+
+describe('Phase 5 production PDF layout integration', () => {
+  it('reconstructs two-column prose vertically without leaking internal layout telemetry warnings', async () => {
+    const stream = [
+      'BT /F1 12 Tf',
+      '1 0 0 1 50 720 Tm (We want a modern website built) Tj 1 0 0 1 320 720 Tm (The launch deadline is 20 Dec) Tj',
+      '1 0 0 1 50 702 Tm (for our studio with 5 core pages) Tj 1 0 0 1 320 702 Tm (and budget is 5000 usd total.) Tj',
+      '1 0 0 1 50 684 Tm (and a contact form for inquiries.) Tj 1 0 0 1 320 684 Tm (We will send text and photos.) Tj',
+      'ET',
+    ].join('\n');
+    const result = await extractPdfBytes('two-col-prose.pdf', makePdf([{ rawStream: stream }]));
+
+    expect(ExtractionResultSchema.safeParse(result).success).toBe(true);
+    expect(result.warnings).toEqual([]);
+    expect(result.text).toBe(
+      [
+        'We want a modern website built',
+        'for our studio with 5 core pages',
+        'and a contact form for inquiries.',
+        'The launch deadline is 20 Dec',
+        'and budget is 5000 usd total.',
+        'We will send text and photos.',
+      ].join('\n'),
+    );
+  });
+
+  it('preserves row-wise ordering for key-value tables and colon-less wrapped tables', async () => {
+    const kvStream = [
+      'BT /F1 12 Tf',
+      '1 0 0 1 50 720 Tm (Deliverable:) Tj 1 0 0 1 240 720 Tm (Website) Tj',
+      '1 0 0 1 50 702 Tm (Pages:) Tj 1 0 0 1 240 702 Tm (5 pages) Tj',
+      '1 0 0 1 50 684 Tm (Budget:) Tj 1 0 0 1 240 684 Tm (5000 usd) Tj',
+      'ET',
+    ].join('\n');
+    const kvResult = await extractPdfBytes('kv.pdf', makePdf([{ rawStream: kvStream }]));
+    expect(kvResult.warnings).toEqual([]);
+    expect(kvResult.text).toBe('Deliverable: Website\nPages: 5 pages\nBudget: 5000 usd');
+
+    const wrappedStream = [
+      'BT /F1 12 Tf',
+      '1 0 0 1 50 720 Tm (Deliverable) Tj 1 0 0 1 240 720 Tm (Full responsive marketing website for studio) Tj',
+      '1 0 0 1 240 702 Tm (with contact form and blog) Tj',
+      '1 0 0 1 50 684 Tm (Budget) Tj 1 0 0 1 240 684 Tm (5000 usd) Tj',
+      'ET',
+    ].join('\n');
+    const wrappedResult = await extractPdfBytes('wrapped.pdf', makePdf([{ rawStream: wrappedStream }]));
+    expect(wrappedResult.warnings).toEqual([]);
+    expect(wrappedResult.text).toBe(
+      'Deliverable Full responsive marketing website for studio\nwith contact form and blog\nBudget 5000 usd',
+    );
+  });
+
+  it('handles mixed table + prose, disjoint gutters, and full-width header/footer around columns', async () => {
+    const stream = [
+      'BT /F1 12 Tf',
+      '1 0 0 1 50 760 Tm (CLIENT BRIEF SUMMARY TABLE) Tj',
+      '1 0 0 1 50 735 Tm (Scope:) Tj 1 0 0 1 190 735 Tm (Website) Tj',
+      '1 0 0 1 50 717 Tm (Cost:) Tj 1 0 0 1 190 717 Tm (5000 usd) Tj',
+      '1 0 0 1 50 685 Tm (SECTION TWO - TWO COLUMN DELIVERY NOTES AND PLAN) Tj',
+      '1 0 0 1 50 655 Tm (We want a responsive layout built) Tj 1 0 0 1 310 655 Tm (Deadline is 20 December.) Tj',
+      '1 0 0 1 50 637 Tm (for desktop and mobile screens.) Tj 1 0 0 1 310 637 Tm (All assets arrive Monday.) Tj',
+      '1 0 0 1 50 50 Tm (Page 1 of 1 - Prepared locally without external servers) Tj',
+      'ET',
+    ].join('\n');
+    const result = await extractPdfBytes('mixed-header-footer.pdf', makePdf([{ rawStream: stream }]));
+
+    expect(result.warnings).toEqual([]);
+    expect(result.text).toBe(
+      [
+        'CLIENT BRIEF SUMMARY TABLE',
+        'Scope: Website',
+        'Cost: 5000 usd',
+        'SECTION TWO - TWO COLUMN DELIVERY NOTES AND PLAN',
+        'We want a responsive layout built',
+        'for desktop and mobile screens.',
+        'Deadline is 20 December.',
+        'All assets arrive Monday.',
+        'Page 1 of 1 - Prepared locally without external servers',
+      ].join('\n'),
+    );
+  });
+
+  it('surfaces actionable letter-spacing warnings with page/line context and deduplicates repeated headers cleanly', async () => {
+    const repeatedHeader =
+      'BT /F1 12 Tf 3 Tc 1 0 0 1 50 760 Tm (CONFIDENTIAL) Tj 0 Tc 1 0 0 1 50 720 Tm (Build a website) Tj ET';
+    const distinctPage2 =
+      'BT /F1 12 Tf 3 Tc 1 0 0 1 50 760 Tm (CONFIDENTIAL) Tj 1 0 0 1 50 720 Tm (WEBSITE) Tj 0 Tc 1 0 0 1 50 684 Tm (5 pages due 20 Dec) Tj ET';
+    const result = await extractPdfBytes('decorative.pdf', makePdf([
+      { rawStream: repeatedHeader },
+      { rawStream: distinctPage2 },
+    ]));
+
+    expect(result.text).toContain('C O N F I D E N T I A L');
+    expect(result.text).toContain('W E B S I T E');
+    // Repeated "C O N F I D E N T I A L" deduplicates into one warning preserving both Page 1 & Page 2 locations
+    expect(result.warnings).toHaveLength(2);
+    expect(result.warnings[0]).toContain('C O N F I D E N T I A L');
+    expect(result.warnings[0]).toContain('Page 1 Line 1');
+    expect(result.warnings[0]).toContain('Page 2 Line 1');
+    expect(result.warnings[1]).toContain('Page 2, Line 2');
+    expect(result.warnings[1]).toContain('W E B S I T E');
+    for (const w of result.warnings) {
+      expect(w).not.toMatch(/\bOCR\b/i);
+    }
+  });
+
+  it('preserves silent stream-order fallback for rotated and Hebrew RTL PDFs without telemetry warnings', async () => {
+    const rotated = await extractPdfBytes(
+      'rotated.pdf',
+      makePdf([{ rawStream: 'BT /F1 12 Tf 0 12 -12 0 300 400 Tm (DRAFT) Tj 1 0 0 1 50 720 Tm (Website 5000 usd) Tj ET' }]),
+    );
+    expect(rotated.warnings).toEqual([]);
+    expect(rotated.text).toBe('DRAFT\nWebsite 5000 usd');
+
+    const hebrew = await extractPdfBytes(
+      'hebrew.pdf',
+      makePdf(
+        [{ rawStream: 'BT /F1 12 Tf 1 0 0 1 360 720 Tm (\\001\\002\\003\\004) Tj 1 0 0 1 80 720 Tm (Website 20 Dec) Tj ET' }],
+        { toUnicode: { 1: '05E9', 2: '05DC', 3: '05D5', 4: '05DD' } },
+      ),
+    );
+    expect(hebrew.warnings).toEqual([]);
+    expect(hebrew.text).toMatch(/[\u0590-\u05FF]/);
+    expect(hebrew.text).toContain('Website 20 Dec');
+  });
+
+  it('maintains valid UTF-16 page spans, provenance, and analyze() evidence quotes on reconstructed multi-page PDFs', async () => {
+    const page1 = [
+      'BT /F1 12 Tf',
+      '1 0 0 1 50 720 Tm (We want a modern website built) Tj 1 0 0 1 320 720 Tm (Deadline is 20 Dec 2026) Tj',
+      '1 0 0 1 50 702 Tm (with 5 core pages for clients.) Tj 1 0 0 1 320 702 Tm (Budget is 5000 usd total.) Tj',
+      'ET',
+    ].join('\n');
+    const page2Blank = 'q 100 0 0 100 0 0 cm Q';
+    const page3 = 'BT /F1 12 Tf 50 720 Tm (\\001 website \\002) Tj ET';
+
+    const result = await extractPdfBytes(
+      'provenance-reconstructed.pdf',
+      makePdf(
+        [{ rawStream: page1 }, { rawStream: page2Blank }, { rawStream: page3 }],
+        { toUnicode: { 1: 'D83DDE00', 2: '20AC' } },
+      ),
+    );
+
+    const provenance = provenanceFromExtraction(result, result.text);
+    expect(provenance?.format).toBe('pdf');
+    expect(provenance?.pdf?.pageCount).toBe(3);
+    expect(result.metadata.pages![1]!.hasText).toBe(false);
+    expect(result.warnings).toEqual([
+      'Page 2 has no readable text (it may be blank or scanned; no OCR was performed).',
+    ]);
+
+    const analysis = analyze(result.text);
+    for (const diag of analysis.diagnostics) {
+      if (diag.quote) {
+        expect(result.text.slice(diag.quote.start, diag.quote.end)).toBe(diag.quote.text);
+        const pageSpan = provenance!.pdf!.pages.find(
+          p => p.hasText && diag.quote!.start >= p.start && diag.quote!.end <= p.end,
+        );
+        expect(pageSpan).toBeDefined();
+      }
+    }
+
+    const p3Start = provenance!.pdf!.pages[2]!.start;
+    expect(result.text.slice(p3Start, p3Start + 2)).toBe('😀');
+    expect(result.text.slice(p3Start + 3, p3Start + 10)).toBe('website');
   });
 });

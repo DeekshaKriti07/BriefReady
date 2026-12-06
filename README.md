@@ -23,6 +23,10 @@ Open the URL printed by Vite (normally port 4173 for preview). `dist/` is includ
 ## What remains
 
 - Source-backed local rule analysis, diagnostics, source navigation and readiness blockers.
+- Local-only document extraction supporting `.txt`, `.md`, `.docx` (`mammoth`), and `.pdf` (`pdfjs-dist` with a locally bundled worker; no remote CDN, no network fetch, and no OCR).
+- **Phase 5 production PDF layout reconstruction (`src/extract/pdf-layout.ts`):** deterministic, conservative per-page layout reconstruction integrated into `src/extract/pdf.ts` handling single-column pages, two-column prose reordering, row-wise colon and colon-less wrapped key-value tables, per-region gutters around full-width headings/footers, empty-EOL and intra-column whitespace preservation, stream-order fallback for rotated/vertical/RTL (Arabic/Hebrew/Syriac/Thaana) scripts and ambiguous/overlapping baselines, complete disjoint meaningful-item accounting, and deduplicated page/line decorative letter-spacing warnings.
+- **Scanned / image-only PDFs:** intentionally rejected when they contain no extractable text, with an explicit warning/error that OCR is not enabled (OCR is not supported).
+- **PDF provenance export (`schemaVersion: "1.1.0"`):** JSON exports (`buildJsonExport()` / `JsonExportSchema`) include `sourceProvenance` with PDF `pageCount`, per-page UTF-16 `pages` spans (including zero-length spans for blank pages), and `evidencePages` (`diagnosticId`, `quote`, `pages`) mappings verified against the final reconstructed UTF-16 source text.
 - Seven required decisions (including Budget) plus advisory Style; Example 1 stays **14% BLOCKED**, and the example client reply reaches **57% BLOCKED**.
 - Editable brief, clarification questions, copy/export helpers and append-only replies.
 - Current responsive workspace, About, Privacy, Usage & limitations, Help and a designed 404 page.
@@ -33,29 +37,42 @@ Open the URL printed by Vite (normally port 4173 for preview). `dist/` is includ
 ## What was removed from this edition
 
 - The entire old `src/studio/` tree and alternate studio entry, old shell and unused root stylesheet. Only three still-used 2D/base-style pieces were relocated before removal.
-- Compare & Map, speech, file extraction, cinematic intro and all old decorative media/models.
-- Runtime dependencies **fflate, mammoth, pdfjs-dist, tesseract.js, tesseract.js-core, three, vosk-browser** and dev dependency **@types/three**.
+- Compare & Map, speech, cinematic intro and all old decorative media/models.
+- OCR and speech runtime dependencies **fflate, tesseract.js, tesseract.js-core, three, vosk-browser** and dev dependency **@types/three** (`mammoth` and `pdfjs-dist` were later restored strictly for local document/PDF extraction).
 - Studio-only unit and E2E tests, obsolete manual harnesses, design generators, model-download/preparation scripts, unused fonts, redundant reports, old QA/build folders and historical release archives.
 - `build:studio`, `test:studio`, asset-preparation scripts and the orphan speech-specific dependency override.
 
-Five runtime dependencies remain: `@codemirror/state`, `@codemirror/view`, `codemirror`, `comlink`, `zod`. All are imported by retained code. Development dependencies support TypeScript, Vite, Vitest/property tests, Playwright and axe; they are intentionally retained. Transitive and cross-platform tool packages are not mistakenly classified as unused direct dependencies.
+Seven runtime dependencies are active and imported by retained code: `@codemirror/state`, `@codemirror/view`, `codemirror`, `comlink`, `mammoth`, `pdfjs-dist`, and `zod`. All seven are verified reachable from `src/main.ts` (`node scripts/check-cleanup.mjs`). Development dependencies support TypeScript, Vite, Vitest/property tests, Playwright and axe; they are intentionally retained. Transitive and cross-platform tool packages are not mistakenly classified as unused direct dependencies.
 
-This edition has no dormant studio build to enable. The original project was preserved separately as a backup and is **not** included in this ZIP. The core compiler/engine/patch/question rule behavior was not modified by cleanup. The previously proposed F1–F10 work is not claimed implemented by this pass.
+This edition has no dormant studio build to enable. The original project was preserved separately as a backup and is **not** included in this ZIP. The core compiler/engine/patch/question rule behavior was not modified.
 
 ## Verification
 
 | Check | Actual result |
 |---|---|
-| Typecheck | PASS |
-| `pnpm test` | **111 passed, 0 failed, 17 files** |
-| `pnpm build:judging` | PASS |
-| `node scripts/check-cleanup.mjs` | 32 reachable application source files; **0 orphan files**; all five runtime dependencies used |
+| Typecheck (`pnpm typecheck`) | PASS |
+| `pnpm test` (`vitest run`) | **220 passed, 0 failed, 24 files** |
+| `pnpm build` | PASS (locally bundled PDF.js worker; no CDN) |
+| `node scripts/check-cleanup.mjs` | 38 reachable application source files; **0 orphan files**; all seven runtime dependencies used |
 | `pnpm check:security` | Eight scoped static/build assertions PASS; not a penetration test |
-| Frozen/offline lockfile-only verification | PASS; no registry downloads or version upgrades |
-| Real supplied-browser QA harness on this build | **19 PASS, 0 FAIL**, including seven axe scans with zero violations/incomplete checks in the scanned public-page states |
+| Phase 5A layout test integration (`tests/unit/pdf-layout.test.ts`) | **44 tests** (including **420 `fast-check` generated property cases**) directly exercising `src/extract/pdf-layout.ts` |
+| Phase 4J real PDF.js validation (`tests/unit/pdf-real-adapter.test.ts`) & PDF extraction tests (`tests/unit/extract-pdf.test.ts`) | **11 tests** + **20 tests** PASS |
+| Frozen/offline lockfile-only verification (base cleanup baseline) | PASS; no registry downloads or version upgrades |
 | Playwright execution here | Preflight exit 2, **0 tests run / 0 passes**: missing authorized supplied-browser endpoint |
 
-The prior combined 177 figure included 65 removed studio tests and one now-obsolete studio-label assertion: **177 − 65 − 1 = 111**. Do not present the old total as the cleaned core count. Counts are not coverage percentages or accuracy scores.
+Counts are not coverage percentages or accuracy scores.
+
+### Phase 5B manual browser QA results
+
+| Test | Result |
+|---|---|
+| Two-column PDF extraction | PASS |
+| Two-page mixed-layout PDF extraction | PASS |
+| Evidence highlighting | PASS |
+| Page 1 and page 2 provenance | PASS |
+| JSON export provenance | PASS |
+| Scanned/image-only PDF handling | PASS |
+| TXT regression test | PASS |
 
 The initial offline resolver lacked cached cross-platform metadata, so the existing lockfile graph was pruned by reachability without changing retained versions/integrities. Package-manager frozen offline validation then passed. Tests/build used already-installed packages through a local workspace-only symlink, not a fresh network install. That symlink and installed packages are excluded from the archive. A clean online installation on another machine remains to be checked; required package-manager lock entries are retained.
 
