@@ -4,7 +4,7 @@ test('fullscreen opening exits automatically, then selective headings animate',a
  await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-site-motion-ready','true');
  await expect(page.locator('.intro-screen')).toBeHidden({timeout:10000});
  await expect(page.locator('#hero-title')).toHaveAccessibleName('A few words. A clearer beginning.');
- await expect(page.locator('#hero-title .cinematic-line-engine')).toBeAttached();
+ const lines = page.locator('#hero-title .cinematic-line-engine'); await expect(lines).toHaveCount(3);
  await expect(page.locator('.hero-deck .heading-spring')).toHaveCount(0);
 });
 test('reduced motion starts static and follows preference changes',async({page})=>{
