@@ -68,6 +68,13 @@ describe('M1 engine mechanisms — synthetic unit inputs, not corpus', () => {
     expect(PackSchema.safeParse(loadPack('general')).success).toBe(true);
     expect(loadPack('general').slots.filter(s=>!s.advisory)).toHaveLength(7);
   });
+  it('selects a pack internally while preserving an explicit integration override',()=>{
+    expect(analyze('Build a website').packId).toBe('website');
+    const general=analyze('Prepare a mobile app brief');
+    expect(general.packId).toBe('general');
+    expect(general.brief.fields.filter(field=>field.status==='settled').map(field=>field.value)).not.toContain('website');
+    expect(analyze('Build a website',{pack:'general'}).packId).toBe('general');
+  });
   it('retains UTF-16 offsets and segments at required boundaries', () => {
     expect(tokenize('😀 website').map(t=>[t.text,t.start,t.end])).toContainEqual(['website',3,10]);
     expect(segment('a.b!c?d;e\nf').map(s=>s.text)).toEqual(['a','b','c','d','e','f']);

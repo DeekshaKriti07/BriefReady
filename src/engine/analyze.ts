@@ -10,6 +10,7 @@ import { validateInput } from '../worker-bridge/input';
 import { guard, matchRules, resolveConflicts } from './match';
 import { segment, sequenceAt, tokenize, words } from './text';
 import type { Span, Token } from './text';
+import {selectPackId} from './select-pack';
 
 export type { Analysis, AnalyzeOptions } from '../contract/schemas';
 const packs={website:PackSchema.parse(website),general:PackSchema.parse(general)};
@@ -20,7 +21,7 @@ function fallbackRule(pack:Pack,slot:string){return pack.rules.find(r=>r.slot===
 
 export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   validateInput(source);
-  const pack=loadPack(options.pack??'website');
+  const pack=loadPack(options.pack??selectPackId(source));
   const diagnostics:Diagnostic[]=[];const ignored:Span[]=[];
   for(const clause of segment(source)){
     const tokens=tokenize(clause.text,clause.start);const covered=new Set<number>();
