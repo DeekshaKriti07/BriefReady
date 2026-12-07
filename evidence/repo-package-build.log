@@ -1,0 +1,38 @@
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 180 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                              1.19 kB │ gzip:   0.67 kB
+dist/assets/worker-DB0OmX72.js             126.54 kB
+dist/assets/pdf.worker.min-B5Yc7dP4.mjs  1,327.59 kB
+dist/assets/index-C3SPsLcG.css              86.82 kB │ gzip:  16.01 kB
+dist/assets/pdf-Ccu8k1Xx.js                501.47 kB │ gzip: 153.40 kB
+dist/assets/index-BWvkijmG.js            1,146.86 kB │ gzip: 362.11 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "../briefready-ui-completion/node_modules/.pnpm/spring-text-engine@0.1.5_@react-spring+web@10.1.2_react-dom@19.3.1_react@19.3.1__react@_37af1238b1695af9393b4559ef503c9a/node_modules/spring-text-engine/dist/index.mjs" may not be preserved when bundling.
+   ╭─[ ../briefready-ui-completion/node_modules/.pnpm/spring-text-engine@0.1.5_@react-spring+web@10.1.2_react-dom@19.3.1_react@19.3.1__react@_37af1238b1695af9393b4559ef503c9a/node_modules/spring-text-engine/dist/index.mjs:1:1 ]
+   │
+ 1 │ "use client";
+   │ ──────┬──────  
+   │       ╰──────── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "src/components/Folder.js" may not be preserved when bundling.
+   ╭─[ src/components/Folder.js:1:1 ]
+   │
+ 1 │ "use client";
+   │ ──────┬──────  
+   │       ╰──────── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+✓ built in 1.03s

@@ -11,3 +11,6 @@ describe('public routes and disclosure boundaries',()=>{
  it('keeps the renderer text-only and navigation same-origin without resetting the app',()=>{const source=readFileSync('src/ui/public-site.ts','utf8');expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|eval\(|document\.write|startApp\(/);expect(source).toContain('url.origin!==location.origin');expect(source).toContain("window.addEventListener('popstate',pop)");});
  it('retains explicit HTTP 404 configuration instead of a catch-all 200 rewrite',()=>{const config=readFileSync('netlify.toml','utf8');expect(config).toContain('status = 404');expect(config).toContain("frame-ancestors 'none'");expect(config).toContain('X-Content-Type-Options = "nosniff"');});
 });
+
+// Selected-design rebuild adds explicit entry and workspace routes without changing the core.
+describe('Selected-design routes',()=>{it('resolves the separate entry and workspace',()=>{expect(resolveSiteRoute('/start')).toBe('/start');expect(resolveSiteRoute('/workspace/')).toBe('/workspace');});});

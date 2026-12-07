@@ -1,0 +1,409 @@
+{
+  "id": "website",
+  "version": "0.1.0-draft",
+  "slots": [
+    {
+      "id": "deliverable",
+      "label": "Deliverable",
+      "weight": 3,
+      "advisory": false,
+      "requiresDeclaration": false,
+      "question": "What are you asking us to deliver?"
+    },
+    {
+      "id": "pages",
+      "label": "Pages",
+      "weight": 3,
+      "advisory": false,
+      "requiresDeclaration": false,
+      "question": "Which pages are needed, and how many?"
+    },
+    {
+      "id": "features",
+      "label": "Features",
+      "weight": 3,
+      "advisory": false,
+      "requiresDeclaration": false,
+      "question": "Which features must be included?"
+    },
+    {
+      "id": "contentOwner",
+      "label": "Content owner",
+      "weight": 2,
+      "advisory": false,
+      "requiresDeclaration": true,
+      "question": "Who will provide the text and images?"
+    },
+    {
+      "id": "deadline",
+      "label": "Deadline",
+      "weight": 3,
+      "advisory": false,
+      "requiresDeclaration": false,
+      "question": "What is the specific deadline?"
+    },
+    {
+      "id": "done",
+      "label": "Definition of done",
+      "weight": 3,
+      "advisory": false,
+      "requiresDeclaration": false,
+      "question": "What will you check to confirm the work is done?"
+    },
+    {
+      "id": "budget",
+      "label": "Budget stated",
+      "weight": 1,
+      "advisory": false,
+      "requiresDeclaration": false,
+      "question": "Has a budget been stated?"
+    },
+    {
+      "id": "style",
+      "label": "Style",
+      "weight": 2,
+      "advisory": true,
+      "requiresDeclaration": false,
+      "question": "What does the style wording mean to you?"
+    }
+  ],
+  "rules": [
+    {
+      "id": "BR-101",
+      "status": "ok",
+      "blocking": true,
+      "slot": "deliverable",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "website"
+        ]
+      }
+    },
+    {
+      "id": "BR-201",
+      "status": "warning",
+      "blocking": false,
+      "alternatives": [
+        [
+          "simple"
+        ],
+        [
+          "clean"
+        ]
+      ],
+      "slot": "style",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "modern"
+        ]
+      }
+    },
+    {
+      "id": "BR-202",
+      "status": "warning",
+      "blocking": false,
+      "alternatives": [
+        [
+          "user-friendly"
+        ]
+      ],
+      "slot": "style",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "user",
+          "friendly"
+        ]
+      }
+    },
+    {
+      "id": "BR-203",
+      "status": "warning",
+      "blocking": true,
+      "alternatives": [
+        [
+          "asap"
+        ],
+        [
+          "soon"
+        ],
+        [
+          "urgent"
+        ]
+      ],
+      "slot": "deadline",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "quickly"
+        ]
+      }
+    },
+    {
+      "id": "BR-204",
+      "status": "warning",
+      "blocking": false,
+      "slot": "style",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "professional"
+        ]
+      }
+    },
+    {
+      "id": "BR-205",
+      "status": "warning",
+      "blocking": false,
+      "slot": "style",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "beautiful"
+        ]
+      }
+    },
+    {
+      "id": "BR-206",
+      "status": "warning",
+      "blocking": false,
+      "slot": "style",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "intuitive"
+        ]
+      }
+    },
+    {
+      "id": "BR-302",
+      "status": "ok",
+      "blocking": true,
+      "slot": "deadline",
+      "pattern": {
+        "type": "date",
+        "introducers": [
+          "need by",
+          "due",
+          "deadline",
+          "by"
+        ],
+        "months": [
+          "jan",
+          "january",
+          "feb",
+          "february",
+          "mar",
+          "march",
+          "apr",
+          "april",
+          "may",
+          "jun",
+          "june",
+          "jul",
+          "july",
+          "aug",
+          "august",
+          "sep",
+          "september",
+          "oct",
+          "october",
+          "nov",
+          "november",
+          "dec",
+          "december"
+        ],
+        "relativeTerms": [
+          "tomorrow",
+          "next week",
+          "friday",
+          "end of month"
+        ]
+      }
+    },
+    {
+      "id": "BR-303",
+      "status": "ok",
+      "blocking": true,
+      "slot": "pages",
+      "pattern": {
+        "type": "number+noun",
+        "nouns": [
+          "pages",
+          "page"
+        ]
+      }
+    },
+    {
+      "id": "BR-304",
+      "status": "ok",
+      "blocking": true,
+      "dependsOn": [
+        "pages",
+        "deadline"
+      ],
+      "slot": "features",
+      "pattern": {
+        "type": "list",
+        "introducers": [
+          "features",
+          "include",
+          "includes",
+          "with"
+        ],
+        "separators": [
+          ",",
+          "+",
+          "and"
+        ]
+      }
+    },
+    {
+      "id": "BR-305",
+      "status": "ok",
+      "blocking": true,
+      "alternatives": [
+        [
+          "i",
+          "will",
+          "send"
+        ],
+        [
+          "client",
+          "provides"
+        ],
+        [
+          "we",
+          "provide"
+        ]
+      ],
+      "capture": "clause",
+      "slot": "contentOwner",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "i'll",
+          "send"
+        ]
+      }
+    },
+    {
+      "id": "BR-306",
+      "status": "ok",
+      "blocking": true,
+      "alternatives": [
+        [
+          "complete",
+          "when"
+        ],
+        [
+          "accepted",
+          "when"
+        ]
+      ],
+      "capture": "clause",
+      "dependsOn": [
+        "pages",
+        "features"
+      ],
+      "slot": "done",
+      "pattern": {
+        "type": "phrase",
+        "tokens": [
+          "done",
+          "when"
+        ]
+      }
+    },
+    {
+      "id": "BR-307",
+      "status": "ok",
+      "blocking": true,
+      "alternatives": [
+        [
+          "budget"
+        ]
+      ],
+      "capture": "clause",
+      "slot": "budget",
+      "pattern": {
+        "type": "number+noun",
+        "nouns": [
+          "dollars",
+          "usd",
+          "inr",
+          "rupees",
+          "eur",
+          "pounds"
+        ]
+      }
+    },
+    {
+      "id": "BR-401",
+      "status": "warning",
+      "blocking": true,
+      "kind": "relativeDate",
+      "slot": "deadline"
+    },
+    {
+      "id": "BR-402",
+      "status": "warning",
+      "blocking": false,
+      "kind": "complexity",
+      "slot": "features"
+    },
+    {
+      "id": "BR-000",
+      "status": "warning",
+      "blocking": true,
+      "kind": "residue"
+    },
+    {
+      "id": "BR-403",
+      "slot": "deadline",
+      "kind": "complexity",
+      "status": "warning",
+      "blocking": false
+    }
+  ],
+  "ignored": [
+    "hey",
+    "hi",
+    "hello",
+    "please",
+    "pls",
+    "thanks",
+    "thank you"
+  ],
+  "filler": [
+    "build",
+    "a",
+    "an",
+    "the",
+    "need",
+    "want"
+  ],
+  "hedges": [
+    "maybe",
+    "might",
+    "perhaps",
+    "if possible",
+    "or something",
+    "??",
+    "possibly",
+    "not sure"
+  ],
+  "negations": [
+    "no",
+    "not",
+    "never",
+    "don't",
+    "without"
+  ],
+  "settings": {
+    "negationWindow": 3,
+    "simpleFeatureThreshold": 5
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "scope": "Static literal import/export and worker-URL reachability; verified required spring peer; declarations inventoried separately and validated by typecheck. Not a full JS parser or unused CSS selector analysis.",
+  "reachableSourceFiles": 53,
+  "declarationFiles": [
+    "src/components/Folder.d.ts",
+    "src/components/particle-type-api.d.ts",
+    "src/particle-vendor.d.ts",
+    "src/ui/pixel-trail.d.ts"
+  ],
+  "orphanSourceFiles": [],
+  "runtimePackages": [
+    "@codemirror/state",
+    "@codemirror/view",
+    "@react-spring/web",
+    "codemirror",
+    "comlink",
+    "mammoth",
+    "pdfjs-dist",
+    "react",
+    "react-dom",
+    "spring-text-engine",
+    "zod"
+  ],
+  "requiredPeerProviders": [
+    {
+      "consumer": "spring-text-engine",
+      "provider": "@react-spring/web"
+    }
+  ],
+  "runtimeDependenciesAllUsed": true,
+  "legacyGroupsAbsent": true
+}

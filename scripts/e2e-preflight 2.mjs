@@ -1,0 +1,5 @@
+// Development tooling only. Never change CI flags to bypass the Arena browser policy.
+if(!process.env.CI&&!process.env.BRIEFREADY_CDP_ENDPOINT){
+ console.error(`E2E prerequisite failed before test execution.\nRoot cause: tests/e2e/fixtures.ts uses a connection-only local browser fixture; BRIEFREADY_CDP_ENDPOINT is not supplied.\nplaywright.config.ts itself does not configure connectOptions. The override is in the imported fixture, not a base-URL failure.\nRequired here: an authorized connection endpoint for the already-supplied browser. Installing/launching a second browser is prohibited in Arena.\nAlternative: run this suite on a separate authorized CI runner, where the existing standard Playwright fixture launches its own browser.\nNo browser was installed or launched. No test assertions ran.\nTo capture the original first-failure trace: pnpm exec playwright test --project=judging --max-failures=1`);
+ process.exitCode=2;
+}else console.log('E2E browser prerequisite provided; proceeding to actual Playwright tests.');

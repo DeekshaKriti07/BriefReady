@@ -1,12 +1,12 @@
 export const publicRoutes=['/about','/privacy','/terms','/help'] as const;
 export type PublicRoute=typeof publicRoutes[number];
-export type SiteRoute='/'|PublicRoute|'/404';
+export type SiteRoute='/'|'/start'|'/workspace'|PublicRoute|'/404';
 export interface PublicPage {eyebrow:string;title:string;intro:string;sections:{title:string;text:string}[]}
 /** Do not decode or echo an untrusted URL as page content. */
 export function resolveSiteRoute(path:string):SiteRoute{
  let end=path.length;while(end>1&&path.charCodeAt(end-1)===47)end--;
  const normalized=path.slice(0,end);
- return normalized==='/'||publicRoutes.some(route=>route===normalized)?normalized as SiteRoute:'/404';
+ return normalized==='/'||normalized==='/start'||normalized==='/workspace'||publicRoutes.some(route=>route===normalized)?normalized as SiteRoute:'/404';
 }
 export const publicPages:Record<PublicRoute,PublicPage>={
  '/about':{eyebrow:'LESS GUESSWORK. BETTER BEGINNINGS.',title:'Clarity before commitment.',intro:'BriefReady helps turn a loosely worded client request into a source-backed starting point. It makes uncertainty visible instead of filling the gaps for you.',sections:[
