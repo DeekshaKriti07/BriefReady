@@ -4,7 +4,15 @@ import type { Analysis, AnalyzeOptions } from '../engine/analyze';
 import type { WorkerAPI } from './worker';
 import { PatchInputSchema, ReviewInputSchema } from '../contract/schemas';
 import type { PatchInput, PatchOutput } from '../contract/schemas';
-import { WorkerWatchdog } from './watchdog';
+import { WorkerTimeoutError,WorkerWatchdog } from './watchdog';
+
+export async function retryWorkerReady(ping:()=>Promise<boolean>):Promise<boolean>{
+  try{return await ping();}
+  catch(error){
+    if(!(error instanceof WorkerTimeoutError))throw error;
+    return ping();
+  }
+}
 
 export class EngineClient {
   private readonly watchdog:WorkerWatchdog<Remote<WorkerAPI>>;
@@ -17,7 +25,7 @@ export class EngineClient {
       return {api,release:()=>api[releaseProxy](),terminate:()=>{worker.removeEventListener('error',failed);worker.removeEventListener('messageerror',failed);worker.terminate();}};
     });
   }
-  ready():Promise<boolean>{return this.watchdog.run(api=>api.ping());}
+  ready():Promise<boolean>{return retryWorkerReady(()=>this.watchdog.run(api=>api.ping()));}
   analyze(source:string,options:AnalyzeOptions={},readByYouIds:string[]=[]):Promise<Analysis>{
     const request=ReviewInputSchema.parse({source,options,readByYouIds});
     return this.watchdog.run(api=>api.analyze(request.source,request.options,request.readByYouIds));
