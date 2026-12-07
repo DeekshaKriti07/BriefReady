@@ -13,11 +13,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build:judging
-      - run: node scripts/check-cleanup.mjs
-      - run: pnpm check:security
+      - run: pnpm verify
       # Separate authorized CI host: browser installation is not performed in Arena.
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e

@@ -1,4 +1,5 @@
 import {describe,it,expect} from 'vitest';
+import {readFileSync} from 'node:fs';
 import {analyze,loadPack} from '../../src/engine/analyze';
 import {buildBriefText,formatQuestions} from '../../src/ui/exports';
 const example='Build a modern website quickly';
@@ -33,5 +34,20 @@ describe('release acceptance repairs',()=>{
   expect(analyze('clean website').diagnostics.some(d=>d.status==='warning'&&d.quote?.text==='clean')).toBe(true);
   for(const text of ['possibly 5 pages','maybe 5 pages','not sure about 5 pages'])expect(analyze(text).brief.fields.find(f=>f.slot==='pages')?.status).toBe('unresolved');
   for(const text of ['Need by Friday','Need by end of month','Need by next week'])expect(analyze(text).brief.fields.find(f=>f.slot==='deadline')?.status).toBe('unresolved');
+ });
+ it('defines a single verify script and runs verify before E2E in CI with static Netlify routing',()=>{
+  const pkg=JSON.parse(readFileSync('package.json','utf8')) as {scripts?:Record<string,string>};
+  expect(pkg.scripts?.verify).toBeDefined();
+  expect(pkg.scripts?.verify).toContain('typecheck');
+  expect(pkg.scripts?.verify).toContain('test');
+  expect(pkg.scripts?.verify).toContain('build:judging');
+  expect(pkg.scripts?.verify).toContain('check-cleanup.mjs');
+  expect(pkg.scripts?.verify).toContain('check:security');
+  const ci=readFileSync('.github/workflows/ci.yml','utf8');
+  expect(ci).toContain('pnpm verify');
+  expect(ci).toContain('pnpm test:e2e');
+  const netlify=readFileSync('netlify.toml','utf8');
+  for(const route of ['/about','/privacy','/terms','/help'])expect(netlify).toContain(route);
+  expect(netlify).toContain('status = 404');
  });
 });
