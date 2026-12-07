@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it, vi } from 'vitest';
 import { ExtractionResultSchema } from '../../src/contract/schemas';
@@ -211,5 +213,17 @@ describe('DOCX local file extraction via Mammoth extractRawText', () => {
     const md = await extractFile(makeFile('req.md', encoder.encode('# website\n\n5 pages').buffer));
     expect(md.format).toBe('md');
     expect(md.method).toBe('utf8-text');
+  });
+
+  it('extracts committed synthetic DOCX import fixture with humanReviewed=false', async () => {
+    const bytes = readFileSync(resolve('tests/fixtures/import/request.docx'));
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const result = await extractFile(makeFile('request.docx', buffer));
+    expect(ExtractionResultSchema.safeParse(result).success).toBe(true);
+    expect(result.format).toBe('docx');
+    expect(result.method).toBe('mammoth-raw-text');
+    expect(result.trust).toBe('text-layer');
+    expect(result.humanReviewed).toBe(false);
+    expect(result.text).toContain('Build a modern website');
   });
 });

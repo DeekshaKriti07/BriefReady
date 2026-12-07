@@ -47,3 +47,28 @@ test('W4 axe and overflow in every new view including reviewed import',async({pa
  await page.locator('#request-file').setInputFiles({name:'review.txt',mimeType:'text/plain',buffer:Buffer.from('A website. 5 pages.')});await expect(page.locator('#inbox-1-reviewed')).toBeVisible();
  for(const width of [375,768,1440]){await page.setViewportSize({width,height:900});for(const tab of ['review','brief','questions','ledger','changes']){await page.locator('#tab-'+tab).click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);const violations=await page.evaluate(async()=>{const w=window as typeof window&{axe:typeof axe};return (await w.axe.run()).violations;});expect(violations).toEqual([]);}}
 });
+test('W5 imports real TXT, MD, DOCX, text-layer PDF and rejects scanned-empty PDF without overwriting request',async({page})=>{
+ await start(page);
+ const formats=[
+  {file:'tests/fixtures/import/request.txt',expectPage:false},
+  {file:'tests/fixtures/import/request.md',expectPage:false},
+  {file:'tests/fixtures/import/request.docx',expectPage:false},
+  {file:'tests/fixtures/import/request.pdf',expectPage:true},
+ ];
+ for(let i=0;i<formats.length;i++){
+  const idx=i+1;
+  await page.locator('#request-file').setInputFiles(formats[i]!.file);
+  await expect(page.locator(`#inbox-${idx}-use`)).toBeDisabled();
+  await page.locator(`#inbox-${idx}-reviewed`).check();
+  await expect(page.locator(`#inbox-${idx}-use`)).toBeEnabled();
+  await page.locator(`#inbox-${idx}-use`).click();
+  await page.locator('#analyze').click();
+  await expect(page.locator('#finding-list')).toContainText('website');
+  if(formats[i]!.expectPage){
+   await expect(page.locator('#finding-list')).toContainText('PDF page');
+  }
+ }
+ await page.locator('#request-file').setInputFiles('tests/fixtures/import/scanned-empty.pdf');
+ await expect(page.locator('#inbox-list')).toContainText('Extraction failed');
+ await expect(page.locator('.cm-content')).toContainText('Build a modern website quickly.');
+});

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { ExtractionResultSchema } from '../../src/contract/schemas';
@@ -137,5 +139,23 @@ describe('TXT and MD local file extraction', () => {
       }).success,
     ).toBe(false);
     expect(ExtractionResultSchema.safeParse({ ...valid, extra: true }).success).toBe(false);
+  });
+
+  it('extracts committed synthetic TXT and MD import fixtures with exact offsets and humanReviewed=false', async () => {
+    const txtBytes = new Uint8Array(readFileSync(resolve('tests/fixtures/import/request.txt')));
+    const txt = await extractTextFile(makeFile('request.txt', txtBytes));
+    expect(txt.format).toBe('txt');
+    expect(txt.trust).toBe('text-layer');
+    expect(txt.humanReviewed).toBe(false);
+    expect(txt.text).toContain('Build a modern website');
+    expect(txt.metadata.characterCount).toBe(txt.text.length);
+
+    const mdBytes = new Uint8Array(readFileSync(resolve('tests/fixtures/import/request.md')));
+    const md = await extractTextFile(makeFile('request.md', mdBytes));
+    expect(md.format).toBe('md');
+    expect(md.trust).toBe('text-layer');
+    expect(md.humanReviewed).toBe(false);
+    expect(md.text).toContain('Build a modern website');
+    expect(md.metadata.characterCount).toBe(md.text.length);
   });
 });

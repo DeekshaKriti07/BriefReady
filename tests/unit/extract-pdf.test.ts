@@ -656,4 +656,19 @@ describe('Phase 5 production PDF layout integration', () => {
     expect(result.text.slice(p3Start, p3Start + 2)).toBe('😀');
     expect(result.text.slice(p3Start + 3, p3Start + 10)).toBe('website');
   });
+
+  it('extracts committed synthetic text-layer PDF fixture and rejects scanned-empty PDF fixture', async () => {
+    const pdfBytes = new Uint8Array(readFileSync(resolve('tests/fixtures/import/request.pdf')));
+    const result = await extractPdfBytes('request.pdf', pdfBytes);
+    expect(ExtractionResultSchema.safeParse(result).success).toBe(true);
+    expect(result.format).toBe('pdf');
+    expect(result.trust).toBe('text-layer');
+    expect(result.humanReviewed).toBe(false);
+    expect(result.metadata.pageCount).toBe(2);
+    expect(result.text).toContain('Build a modern website');
+    expect(result.text).toContain('Need by 20 Dec');
+
+    const emptyPdfBytes = new Uint8Array(readFileSync(resolve('tests/fixtures/import/scanned-empty.pdf')));
+    await expect(extractPdfBytes('scanned-empty.pdf', emptyPdfBytes)).rejects.toThrow(/no readable text|scanned/i);
+  });
 });
