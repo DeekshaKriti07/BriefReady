@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import {test,expect} from './fixtures';
 test('J1 judging core acceptance and exact export formats',async({page})=>{
- await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-build','core');
+ await page.goto('/workspace');await expect(page.locator('body')).toHaveAttribute('data-build','core');
  await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
  await expect(page.locator('[data-view=compare],[data-view=voice],#cinematic-entrance')).toHaveCount(0);
  await page.locator('#try-example').click();await page.locator('#analyze').click();await expect(page.locator('.percent')).toHaveText('14%');
@@ -19,7 +19,7 @@ test('J3 judging axe across blocked, edited, expanded questions and patch',async
 });
 test('J4 conflict stays unresolved through worker, UI, questions, export and an independent reply',async({page})=>{
  await page.goto('/workspace'); await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true'); await expect(page.locator('.cm-content')).toBeVisible();
- const editor=page.locator('.cm-content');await editor.click();await page.keyboard.press('Control+A');await page.keyboard.type('website. 5 pages. 8 pages.');
+ const editor=page.locator('.cm-content');await expect(page.locator('.cm-content')).toBeVisible();await editor.click();await page.keyboard.press('Control+A');await page.keyboard.type('website. 5 pages. 8 pages.');
  await page.locator('#analyze').click();
  await expect(page.locator('.conflict-card')).toHaveCount(1);
  await expect(page.locator('.conflict-card .source-quote')).toHaveText(['“5 pages”','“8 pages”']);
