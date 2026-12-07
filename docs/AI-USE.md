@@ -8,7 +8,7 @@ The original project was preserved as a backup outside this edition. This archiv
 
 Only the supplied browser was used. No second browser, external upload, registry download, account change, public push or deployment occurred in this cleanup pass. Local QA is not a Playwright/remote CI pass. Current results, commands and limitations have a single source of truth: ../README.md.
 
-There are no generated raster artworks or videos in this edition. The retained 2D example consists of authored code/SVG/illustrative data; it never settles client facts. Font and runtime-library notices are included separately.
+There are no generated raster artworks or videos in this edition. Font and runtime-library notices are included separately.
 
 ## Incremental conflict and reply-mapping contribution
 
