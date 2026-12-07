@@ -5,8 +5,8 @@ const csp="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src '
 const headers={'Content-Security-Policy':csp,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 export default defineConfig({
  base:'/',
- server:{host:'0.0.0.0',port:5173,strictPort:true,allowedHosts:['.e2b.app','localhost'],hmr:false,headers},
- preview:{host:'0.0.0.0',port:4173,strictPort:true,allowedHosts:['.e2b.app','localhost'],headers},
+ server:{host:'0.0.0.0',port:4333,strictPort:true,allowedHosts:['.e2b.app','localhost'],hmr:false,headers},
+ preview:{host:'0.0.0.0',port:4334,strictPort:true,allowedHosts:['.e2b.app','localhost'],headers},
  build:{target:'es2022'},
  plugins:[{name:'judging-artifact',writeBundle(options,bundle){
   const dir=options.dir??'dist';copyFileSync(resolve(dir,'index.html'),resolve(dir,'404.html'));

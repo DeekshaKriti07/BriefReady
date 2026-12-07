@@ -1,16 +1,8 @@
-import {particleHeroShell,marketingEndShell} from './marketing';
-import {scannerShell} from './source-scanner';
 export const coreShell=`
 <a class="skip" href="#workspace">Skip to workspace</a>
-<header class="topbar">
-  <a class="brand" href="#"><img src="/mark.svg" alt="" width="34" height="34" />BriefReady<span class="beta">LOCAL CORE PREVIEW</span></a>
-  <nav aria-label="Main navigation"><a href="#workspace" aria-current="page">Workspace</a><a href="#how-it-works">How it works <span aria-hidden="true">↗</span></a></nav>
-  <span class="privacy"><span aria-hidden="true">◇</span> Private by design</span>
-</header>
+<header class="topbar"></header>
 <main>
-  ${particleHeroShell}
-  <div class="eyebrow"><span class="small-rule"></span> LESS GUESSWORK. BETTER BEGINNINGS.</div>
-  <div class="intro"><div><h1>A clearer brief.<br />A better starting point.</h1><p>Turn a client's request into a shared understanding.<br class="desktop" /> Keep what's confirmed. Ask about the rest.</p><div class="hero-actions"><a class="marketing-primary" href="/#workspace" data-site-link>Clarify a request <span aria-hidden="true">↗</span></a><a class="marketing-secondary" href="/#how-it-works" data-site-link>See how it works</a></div></div><div class="local-note"><span class="local-icon" aria-hidden="true">⌘</span><div><strong>Your request stays yours.</strong><span>Local rules. No AI calls.<br />No account. Nothing stored.</span></div></div></div>
+  <div class="workspace-intro"><nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="/" data-site-link>BriefReady</a><span aria-hidden="true">→</span><a href="/start" data-site-link>Get Started</a><span aria-hidden="true">→</span><span aria-current="page">Workspace</span></nav><p class="new-kicker">THE WORKSPACE / REQUEST → EVIDENCE → BRIEF</p><h1 id="workspace-page-title" data-motion="static">A place for the actual words.</h1><p>Keep the source close. Leave the unknowns open.</p></div>
   <aside class="privacy-banner" aria-label="Privacy notice"><strong>Local processing. Your review matters.</strong><span>No account or cloud saving. Avoid sensitive data. Imported text must be reviewed before use.</span></aside>
   <details class="onboarding"><summary>New here? Three steps to a clearer brief</summary><ol><li>Paste a request, load an example, or import a file and review its wording.</li><li>Clarify the request. Inspect findings, source chips and unresolved questions.</li><li>Ask the client, apply their reviewed reply, and inspect what changed. Copy your draft before leaving.</li></ol></details>
   <section class="workspace" id="workspace" aria-labelledby="workspace-title">
@@ -42,9 +34,5 @@ export const coreShell=`
       <p id="reply-error" role="alert" hidden></p>
     </section>
   </section>
-  <section class="process" id="how-it-works" aria-labelledby="process-title"><div class="section-caption"><h2 id="process-title">FROM REQUEST TO READY</h2><span>Clarify before work starts. Not pricing or project management.</span></div><div class="process-grid"><article><span class="number">01 /</span><h3>Read the request</h3><p>Check the original words against a deterministic rule pack.</p></article><article><span class="number">02 /</span><h3>Resolve the unknowns</h3><p>Start with ranked questions. No invented requirements.</p></article><article><span class="number">03 /</span><h3>Start on the same page</h3><p>Readiness is orientation. The blockers decide the gate.</p></article></div></section>
-  <details id="interpretation-example" class="scanner-demo"><summary>Why we ask: interpretation ≠ requirement (illustrative example)</summary><p>This illustration never fills fields or changes readiness. Use the arrow buttons or Left/Right keys to inspect it.</p>${scannerShell()}</details>
-  <footer><span class="footer-brand">BriefReady <span>Clarity is a good place to start.</span></span><span>Core preview · evaluation pending <span class="footer-dot">·</span> Optional modules off</span></footer>
-  ${marketingEndShell}
 </main>`;
 

@@ -1,26 +1,13 @@
+/* Shared page structure only. Palette/type are owned by the selected design. */
 body[data-build=core] [data-route-hidden]{display:none!important}
-body[data-build=core] #app{min-height:calc(100svh - 44px);display:flex;flex-direction:column}
-body[data-build=core] #app>main{width:100%;box-sizing:border-box;margin-left:auto;margin-right:auto;flex:1}
-body[data-build=core] .site-footer{display:grid;grid-template-columns:2fr 1fr 1fr;gap:32px;padding:40px max(24px,calc((100vw - 1176px)/2));margin-top:64px;border-top:1px solid var(--line);background:#f1ede4;color:var(--ink);font-size:13px;width:100%;box-sizing:border-box}
-body[data-build=core] .site-footer a{display:inline-flex;align-items:center;min-height:44px;color:#24364b;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
-body[data-build=core] .footer-intro>a{font:500 30px Georgia,serif;text-decoration:none;letter-spacing:-1px}
-body[data-build=core] .footer-intro p{margin:8px 0;color:#526176}
-body[data-build=core] .footer-preview{font-size:12px;color:#526176}
-body[data-build=core] .footer-links{display:flex;flex-direction:column;align-items:flex-start;gap:0}
-body[data-build=core] .footer-links h2{font:600 13px 'BriefReady Sans',Arial,sans-serif;letter-spacing:.04em;margin:8px 0 12px}
-body[data-build=core] .footer-bottom{grid-column:1/-1;border-top:1px solid #d5cfc3;padding-top:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;color:#526176;font-size:12px}
-body[data-build=core] main.public-page{max-width:1040px;padding-top:64px}
-body[data-build=core] .public-eyebrow{font-size:12px;letter-spacing:.13em;font-weight:600;color:#526176}
-body[data-build=core] .public-page h1{max-width:780px;font-size:clamp(38px,6vw,64px);margin-top:18px}
-body[data-build=core] .public-lead{max-width:740px;font-size:17px;line-height:1.85;color:#526176;margin-bottom:36px}
-body[data-build=core] .public-cards{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:32px 0}
-body[data-build=core] .public-card{padding:28px;border:1px solid var(--line);border-radius:18px;background:#fffefa;box-shadow:var(--shadow)}
-body[data-build=core] .public-card:nth-child(3n+1){background:#edf1e9}
-body[data-build=core] .public-card:nth-child(3n+2){background:#f8f0e3}
-body[data-build=core] .public-card h2{font-size:25px;margin:0 0 16px}
-body[data-build=core] .public-card p{margin:0;color:#435367;font-size:14px;line-height:1.85}
-body[data-build=core] .public-page>a{display:inline-flex;align-items:center;min-height:48px;color:#24364b;font-weight:600;text-decoration:underline;text-underline-offset:4px;margin:8px 24px 8px 0}
-body[data-build=core] .error-folio{display:block;font:500 clamp(76px,15vw,150px)/1 Georgia,serif;color:#64745f;letter-spacing:-.06em;margin:8px 0 32px}
-body[data-build=core] #workspace-title,body[data-build=core] #process-title{scroll-margin-top:66px}
-@media(max-width:650px){body[data-build=core] .site-footer{grid-template-columns:1fr 1fr;padding:28px 18px;gap:24px}body[data-build=core] .footer-intro{grid-column:1/-1}body[data-build=core] .public-cards{grid-template-columns:1fr}body[data-build=core] .public-card{padding:22px}body[data-build=core] main.public-page{padding-top:32px}body[data-build=core] .topbar nav{gap:16px;flex-wrap:wrap}}
-@media print{body[data-build=core] .site-footer{display:none!important}body[data-build=core] .public-cards{display:block}body[data-build=core] .public-card{break-inside:avoid;box-shadow:none;margin-bottom:16px}body[data-build=core] main.public-page[data-route-hidden]{display:none!important}}
+body[data-build=core] #app{min-height:100svh;display:flex;flex-direction:column}
+body[data-build=core] #app>main{width:100%;box-sizing:border-box;margin-inline:auto;flex:1}
+body[data-build=core] .public-lead{max-width:740px;font-size:17px;line-height:1.85;margin-bottom:36px}
+body[data-build=core] .public-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:32px 0}
+body[data-build=core] .public-card{padding:28px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+body[data-build=core] .public-card:nth-child(3n+1){background:var(--pear)}
+body[data-build=core] .public-card:nth-child(3n+2){background:var(--pink)}
+body[data-build=core] .public-card h2{margin:0 0 16px}
+body[data-build=core] .public-card p{margin:0;font-size:14px;line-height:1.85}
+@media(max-width:650px){body[data-build=core] .public-cards{grid-template-columns:1fr}body[data-build=core] .public-card{padding:22px}}
+@media print{body[data-build=core] .public-cards{display:block}body[data-build=core] .public-card{break-inside:avoid;margin-bottom:16px}}

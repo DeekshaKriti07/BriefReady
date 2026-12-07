@@ -1,0 +1,23 @@
+{
+  "observed_with": "Arena supplied browser",
+  "harness": "tests/manual/rebuild/index.html",
+  "result": "56 passed / 0 failed",
+  "unit_result": "202 passed in 26 files (obsolete build-identity module/test deleted)",
+  "production_visual": "Workspace top and bottom inspected; legacy scanner absent; selected mint/pink/pear surfaces present",
+  "scope": "DOM + real local-worker checks; not full E2E, accessibility, device or 4K-performance certification",
+  "widths_css_px": [
+    320,
+    375,
+    768,
+    1280,
+    3840
+  ],
+  "removed": [
+    "old scanner markup",
+    "scanner renderer/data/styles",
+    "old grey/navy theme entrypoints",
+    "old hero/CTA templates",
+    "visible build badge"
+  ],
+  "unchanged": "Original checkout; dependency manifest and lockfile; briefing engine/rule code"
+}

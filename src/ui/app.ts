@@ -70,7 +70,7 @@ export function startApp(shell:string):void{
   const showError=(selector:string,error:unknown)=>{get(selector).hidden=false;get(selector).textContent=error instanceof Error?error.message:'The local check failed. Please try again.';};
   try{
     engine=new EngineClient();button.disabled=true;
-    void engine.ready().then(()=>{button.disabled=false;document.body.dataset.workerReady='true';get('#live-status').textContent='Local worker ready. Nothing leaves this browser.';}).catch(error=>{
+    void engine.ready().then(()=>{button.disabled=false;document.body.dataset.workerReady='true';get('#live-status').textContent='Local worker ready. Request text is processed in this browser.';}).catch(error=>{
       button.disabled=false;document.body.dataset.workerReady='false';showError('#error',error);
     });
   }catch{showError('#error',new Error('The local worker could not start. Enable browser Web Worker support and reload.'));button.disabled=true;}

@@ -1,0 +1,52 @@
+{
+  "scope": "New public-site code and generated judging artifact only. Regex/source checks are not formal dataflow proof or vulnerability scanning.",
+  "checks": [
+    {
+      "name": "New renderer has no HTML execution sink or dynamic code execution",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    },
+    {
+      "name": "Internal navigation is origin-checked and preserves standard modified clicks",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    },
+    {
+      "name": "Untrusted URL is not decoded or reflected; resolver has no regex repetition",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    },
+    {
+      "name": "New public UI has no network/storage API or password form",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    },
+    {
+      "name": "Static hosting example specifies security headers",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    },
+    {
+      "name": "Known pages have explicit rewrites; unknown path retains HTTP 404",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    },
+    {
+      "name": "Judging 404 document exists with module boot and matching CSP",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    },
+    {
+      "name": "Judging build still excludes optional local model assets",
+      "result": "PASS",
+      "type": "static/build assertion, not a penetration test"
+    }
+  ],
+  "notVerified": [
+    "Dependency advisory database (no network audit performed)",
+    "Authentication/session/database security (deferred; no endpoints)",
+    "Server/CDN rate limiting and bot controls (no backend selected)",
+    "Deployed response headers/404 behavior/TLS",
+    "Full app penetration test or real screen reader"
+  ]
+}

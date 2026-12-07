@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import {test,expect} from './fixtures';
-async function start(page:import('@playwright/test').Page){await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');await page.locator('#try-example').click();await page.locator('#analyze').click();await expect(page.locator('.percent')).toHaveText('14%');}
+async function start(page:import('@playwright/test').Page){await page.goto('/workspace');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');await page.locator('#try-example').click();await page.locator('#analyze').click();await expect(page.locator('.percent')).toHaveText('14%');}
 test('W1 filters, structured manual edits, checklist and original source chips',async({page})=>{
  await start(page);const total=await page.locator('#finding-list .diagnostic').count();let sum=0;
  for(const f of ['ok','warning','error']){await page.locator('#review-filter-'+f).click();await expect(page.locator('#review-filter-'+f)).toHaveAttribute('aria-pressed','true');sum+=await page.locator('#finding-list .diagnostic:visible').count();}expect(sum).toBe(total);

@@ -144,12 +144,12 @@ export function mountPixelTrail({container = document.documentElement, cell = 20
         const size = cell - gap;
         // CSS 90deg: left white → right blue. Colours are unchanged in the warm site theme.
         const gradient = ctx.createLinearGradient(x, y, x + size, y);
-        gradient.addColorStop(0, '#FFFFFF'); gradient.addColorStop(1, '#5B9BF6');
+        gradient.addColorStop(0, '#3B354B'); gradient.addColorStop(1, '#D9B2BB');
         ctx.globalAlpha = pixel.value;
         ctx.fillStyle = gradient;
         ctx.fillRect(x, y, size, size);
         if (pixel.interactive) {
-          ctx.strokeStyle = '#5B9BF6'; ctx.lineWidth = 1;
+          ctx.strokeStyle = '#D9B2BB'; ctx.lineWidth = 1;
           ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, size - 1), Math.max(0, size - 1));
         }
         pixel.value *= decay;

@@ -24,9 +24,9 @@ export function createEditor(parent:HTMLElement,onChange:(text:string)=>void,onF
     EditorView.updateListener.of(update=>{if(update.docChanged){const note=document.querySelector<HTMLElement>('#request-note');if(note){note.textContent='Original wording matters. Do not paste sensitive or personal data.';note.removeAttribute('role');}onChange(update.state.doc.toString());}}),
     keymap.of([{key:'Tab',run:()=>false}]),
     EditorView.theme({
-      '&':{fontSize:'14px',backgroundColor:'#fcfdf9'},'.cm-content':{padding:'18px',minHeight:'166px',fontFamily:'inherit',lineHeight:'1.9'},
-      '.cm-line':{padding:'0'},'&.cm-focused':{outline:'2px solid #557a43',outlineOffset:'2px'},
-      '.cm-gutters':{display:'none'},'.cm-placeholder':{color:'#58684e'},
+      '&':{fontSize:'14px',backgroundColor:'var(--surface)'},'.cm-content':{padding:'18px',minHeight:'166px',fontFamily:'inherit',lineHeight:'1.9'},
+      '.cm-line':{padding:'0'},'&.cm-focused':{outline:'2px solid var(--wine)',outlineOffset:'2px'},
+      '.cm-gutters':{display:'none'},'.cm-placeholder':{color:'var(--muted)'},
     }),
   ]})});
   return {mark:(findings:Diagnostic[])=>view.dispatch({effects:setMarks.of(findings)}),text:()=>view.state.doc.toString(),set:(text:string)=>view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text}}),focus:()=>view.focus(),select:(start:number,end:number)=>{view.dispatch({selection:{anchor:start,head:end},scrollIntoView:true});view.focus();}};

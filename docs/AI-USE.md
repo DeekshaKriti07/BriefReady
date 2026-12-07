@@ -1,11 +1,12 @@
-# AI assistance disclosure — clean core edition
+# AI assistance disclosure
 
-An Arena.ai assistant generated and revised much of the application, drafts of its rule packs/lexicon, tests and documentation during the earlier project work. It subsequently created this core-only edition at the user's request, removed legacy UI/optional dependencies, relocated the still-used 2D illustration and base styles, simplified entry/configuration, pruned the existing lock graph and ran the checks recorded in README.md and evidence/.
+An Arena.ai assistant generated and revised substantial portions of this application, draft rule packs, synthetic tests and documentation over the project's development. This edition integrates the selected landing design with the functional briefing workspace and removes obsolete scanner/theme modules, stale UI handoffs and the old build badge module. The original checkout was preserved separately.
 
-The assistant generated public-page copy and provisional usage/privacy explanations. No human legal/security review is asserted. Rule packs are drafts; no named human reviewer, interview, consented request corpus, team contribution, metric or contribution statement was fabricated. Synthetic regression/property examples remain test fixtures, not real research data.
+No human legal/security review, consented request corpus, named reviewer, customer metric or accessibility certification is asserted. Synthetic regression/property fixtures are not real research data. Public-page copy and privacy/usage explanations require appropriate human review. Core rule packs remain drafts.
 
-The original project was preserved as a backup outside this edition. This archive deliberately omits its historical redesign reports/assets and unsupported studio. That cleanup is not a new implementation of the proposed F1–F10 semantic fixes, authentication or backend.
+The selected design uses local SVG/CSS, React Spring and the supplied particle engine. No generated raster artwork or video is required. Font and third-party source notices are included separately. React Bits Folder is subject to MIT + Commons Clause; it is not plain MIT.
 
+Only the supplied browser was used in Arena. No remote push, deployment or account change was performed. The repo-replacement helper operates locally only when explicitly executed by the user. Local checks are not a remote CI, full Playwright, penetration-test, screen-reader or native-4K performance pass. See README.md, REBUILD-HANDOFF.md and evidence/ for the current scope and results.
 Only the supplied browser was used. No second browser, external upload, registry download, account change, public push or deployment occurred in this cleanup pass. Local QA is not a Playwright/remote CI pass. Current results, commands and limitations have a single source of truth: ../README.md.
 
 There are no generated raster artworks or videos in this edition. The retained 2D example consists of authored code/SVG/illustrative data; it never settles client facts. Font and runtime-library notices are included separately.
