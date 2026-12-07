@@ -66,7 +66,7 @@ export function startApp(shell:string):void{
       if(session===expected&&fresh())editor.select(start,end);else get('#live-status').textContent='Source changed. Clarify again before selecting evidence.';
     },(id,read)=>{void acknowledge(id,read);},preserveDraft,session.provenance,changeView);refreshReply();
   };
-  const announce=(r:Analysis,prefix='Analysis complete.')=>{get('#live-status').textContent=`${prefix} ${r.diagnostics.length} diagnostics. ${r.settled} of ${r.total} decisions settled, ${r.percent}%. ${r.gate}.`;};
+  const announce=(r:Analysis,prefix='Analysis complete.')=>{get('#live-status').textContent=`${prefix} ${r.diagnostics.length} diagnostics. ${r.settled} of ${r.total} decisions settled. ${r.gate}.`;};
   const showError=(selector:string,error:unknown)=>{get(selector).hidden=false;get(selector).textContent=error instanceof Error?error.message:'The local check failed. Please try again.';};
   try{
     engine=new EngineClient();button.disabled=true;
@@ -124,7 +124,7 @@ export function startApp(shell:string):void{
       changeView={before:baseline.analysis,patch:p,version:localVersion++};revision++;session={analysis:p.analysis,options:p.options,readIds:p.analysis.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision,provenance:nextProvenance};
       get<HTMLInputElement>('#declared-owner').checked=Boolean(p.options.declaredContentOwner);
       reply.value='';replyClient.checked=false;replyOwner.checked=false;
-      render();renderPatchSummary(p);window.dispatchEvent(new CustomEvent('briefready:patch',{detail:{reply:request.reply,owner:Boolean(request.declareReplyContentOwner&&p.options.declaredContentOwner)}}));window.dispatchEvent(new CustomEvent('briefready:analysis',{detail:p.analysis}));announce(p.analysis,`Reply applied. ${p.deltaPoints>=0?'+':''}${p.deltaPoints} points.`);
+      render();renderPatchSummary(p);window.dispatchEvent(new CustomEvent('briefready:patch',{detail:{reply:request.reply,owner:Boolean(request.declareReplyContentOwner&&p.options.declaredContentOwner)}}));window.dispatchEvent(new CustomEvent('briefready:analysis',{detail:p.analysis}));announce(p.analysis,'Reply applied.');
       get('#results-title').focus({preventScroll:true});get('#results').scrollIntoView({behavior:'instant',block:'start'});
     }catch(error){showError('#reply-error',error);get('#live-status').textContent='Reply was not applied. Your original request and reply are unchanged.';}
     finally{setBusy(false);apply.textContent='Apply client reply ↗';}

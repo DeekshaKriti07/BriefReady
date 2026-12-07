@@ -8,6 +8,6 @@ describe('judging scope — core gate isolated from optional tools',()=>{
  });
  it('preserves the original seven-required decision acceptance and unsupported blanks without experimental modules',()=>{
   // Decision: 8 total slots, 7 required (including budget), style advisory.
-  for(const pack of ['website','general'] as const){const slots=loadPack(pack).slots;expect(slots).toHaveLength(8);expect(slots.filter(s=>!s.advisory)).toHaveLength(7);expect(slots.find(s=>s.id==='budget')?.advisory).toBe(false);const r=analyze('Build a modern website quickly',{pack});expect([r.total,r.settled,r.percent,r.gate]).toEqual([7,1,14,'BLOCKED']);expect(r).toEqual(analyze(r.source,{pack}));expect(analyze('qxzunsupported',{pack}).brief.fields.every(f=>f.value==='To be confirmed')).toBe(true);}
+  for(const pack of ['website','general'] as const){const slots=loadPack(pack).slots;expect(slots).toHaveLength(8);expect(slots.filter(s=>!s.advisory)).toHaveLength(7);expect(slots.find(s=>s.id==='budget')?.advisory).toBe(false);const r=analyze('Build a modern website quickly',{pack});expect([r.total,r.settled,r.gate]).toEqual([7,1,'BLOCKED']);expect(r).not.toHaveProperty('percent');expect(r).toEqual(analyze(r.source,{pack}));expect(analyze('qxzunsupported',{pack}).brief.fields.every(f=>f.value==='To be confirmed')).toBe(true);}
  });
 });

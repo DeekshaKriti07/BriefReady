@@ -13,7 +13,8 @@ describe('M4 — user-supplied Example 3, fixed golden expectations',()=>{
    ['BR-305','error',undefined],['BR-306','error',undefined],['BR-307','error',undefined],
   ]);
   expect(r.diagnostics.some(d=>d.ruleId==='BR-402')).toBe(false);
-  expect([r.settled,r.total,r.percent,r.gate]).toEqual([1,7,14,'BLOCKED']);
+  expect([r.settled,r.total,r.gate]).toEqual([1,7,'BLOCKED']);
+  expect(r).not.toHaveProperty('percent');
   expect(r.ignored.map(span=>span.text)).toEqual(['hey!','pls']);assertZeroInvention(source,r);
  });
  it('BR-402 retains the initial threshold: three is not over five; six is',()=>{

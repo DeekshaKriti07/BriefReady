@@ -43,7 +43,7 @@ function renderReadiness(r:Analysis):void{
   const banner=node('div',`readiness-banner ${r.gate==='READY'?'ready':'blocked'}`);
   const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate));
   const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} decisions settled`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
-  const meter=node('div','readiness-meter');meter.append(node('strong','percent',`${r.percent}%`),node('span','','equal-weight orientation only'));
+  const meter=node('div','readiness-meter');meter.append(node('strong','settled-count',`${r.settled}/${r.total}`),node('span','','decisions settled'));
   banner.append(gate,summary,meter);host.append(banner);
   const decisions=node('div','decision-strip');
   for(const field of r.brief.fields){const settled=field.status==='settled';decisions.append(node('span',settled?'decision settled':'decision unresolved',`${settled?'✓':'○'} ${labels[field.slot]??field.slot}`));}
@@ -126,10 +126,10 @@ export function renderResults(r:Analysis,select:(start:number,end:number)=>void,
 
 export function renderPatchSummary(p:PatchOutput):void{
   const host=get('#patch-summary');host.replaceChildren();host.hidden=false;
-  const before=Math.round(100*p.beforeSettled/p.total),after=p.analysis.percent;
+  const before=p.beforeSettled,after=p.afterSettled;
   const top=node('div','patch-summary-top');
   const title=node('div');title.append(node('span','eyebrow','REPLY APPLIED'),node('h3','',`${before}% → ${after}%`));
-  top.append(title,node('span','delta-badge',`${p.deltaPoints>=0?'+':''}${p.deltaPoints} points`));host.append(top);
+  top.append(title,node('span','delta-badge',`${before} → ${after} settled`));host.append(top);
   host.append(node('p','',`${p.beforeSettled} → ${p.afterSettled} of ${p.total} decisions settled. Original source preserved; combined source: ${p.source.length.toLocaleString('en-US')} characters.`));
   const fields=node('div','patch-fields');
   for(const change of p.fieldChanges){const row=node('div','patch-field');row.append(node('strong','',labels[change.slot]??change.slot),node('span','',`${change.before.value} → ${change.after.value}`));fields.append(row);}

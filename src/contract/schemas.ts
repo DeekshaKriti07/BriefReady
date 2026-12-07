@@ -85,7 +85,6 @@ function validateAnalysisInvariants(
     brief: z.infer<typeof BriefSchema>;
     settled: number;
     total: number;
-    percent: number;
     gate: 'READY' | 'BLOCKED';
     blockers: string[];
   },
@@ -117,7 +116,7 @@ function validateAnalysisInvariants(
         ctx.addIssue({ code: 'custom', path: ['conflicts', conflictIndex, 'evidence', evidenceIndex], message: 'Conflict evidence must match a diagnostic for the same slot' });
     }
   }
-  if (data.total !== data.brief.fields.length || data.settled !== data.brief.fields.filter(f => f.status === 'settled').length || data.percent !== Math.round(100 * data.settled / data.total))
+  if (data.total !== data.brief.fields.length || data.settled !== data.brief.fields.filter(f => f.status === 'settled').length)
     ctx.addIssue({ code: 'custom', path: settledPath, message: 'Readiness must reflect settled brief decisions' });
   if ((data.gate === 'READY') !== (data.blockers.length === 0))
     ctx.addIssue({ code: 'custom', path: gatePath, message: 'Gate must agree with blocker list' });
@@ -126,7 +125,7 @@ function validateAnalysisInvariants(
 export const AnalysisSchema = z.strictObject({
   source: SourceText, packId: z.enum(['website', 'general']), diagnostics: z.array(DiagnosticSchema),
   ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
-  settled: Count, total: z.number().int().positive(), percent: z.number().int().min(0).max(100),
+  settled: Count, total: z.number().int().positive(),
   blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
 }).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
 
@@ -244,12 +243,11 @@ export const PdfExportProvenanceSchema = z.strictObject({
 export const ReadinessSchema = z.strictObject({
   settled: Count,
   total: z.number().int().positive(),
-  percent: z.number().int().min(0).max(100),
   gate: z.enum(['READY', 'BLOCKED']),
 });
 
 export const JsonExportSchema = z.strictObject({
-  schemaVersion: z.literal('1.1.0'),
+  schemaVersion: z.literal('1.2.0'),
   packId: z.enum(['website', 'general']),
   source: SourceText,
   readiness: ReadinessSchema,
@@ -373,7 +371,7 @@ export const ReplyMappingSchema = z.discriminatedUnion('status', [
 export const PatchResultSchema = z.strictObject({
   source: z.string().max(20000), brief: BriefSchema, added: z.array(Id), removed: z.array(Id), changed: z.array(Id),
   explanations: z.array(z.strictObject({ diagnosticId: Id, reason: z.string().min(1) })),
-  beforeSettled: Count, afterSettled: Count, total: z.number().int().positive(), deltaPoints: z.number().int(),
+  beforeSettled: Count, afterSettled: Count, total: z.number().int().positive(),
   gate: z.enum(['READY', 'BLOCKED']), blockers: z.array(Id),
 }).superRefine((p, ctx) => {
   const explained = new Set(p.explanations.map(e => e.diagnosticId));
@@ -383,8 +381,6 @@ export const PatchResultSchema = z.strictObject({
     ctx.addIssue({ code: 'custom', path: ['gate'], message: 'Gate must agree with blocker list' });
   if (p.beforeSettled > p.total || p.afterSettled > p.total)
     ctx.addIssue({ code: 'custom', path: ['total'], message: 'Settled counts cannot exceed total' });
-  const delta = Math.round(100 * p.afterSettled / p.total) - Math.round(100 * p.beforeSettled / p.total);
-  if (p.deltaPoints !== delta) ctx.addIssue({ code: 'custom', path: ['deltaPoints'], message: 'Delta must equal difference of rounded readiness percentages' });
 });
 export const PatchOutputSchema = PatchResultSchema.safeExtend({
   analysis: AnalysisSchema, options: AnalyzeOptionsSchema, fieldChanges: z.array(FieldChangeSchema), replyMapping: ReplyMappingSchema,

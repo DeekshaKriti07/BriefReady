@@ -14,9 +14,10 @@ describe('M1 floor golden — user supplied Example 1', () => {
       ['BR-302','error',undefined], ['BR-303','error',undefined], ['BR-304','error',undefined], ['BR-305','error',undefined], ['BR-306','error',undefined], ['BR-307','error',undefined],
     ]);
   });
-  it('reports one of seven settled, 14%, six blockers and BLOCKED', () => {
+  it('reports one of seven settled, six blockers and BLOCKED without a pseudo-precise percentage', () => {
     const r=analyze(golden);
-    expect([r.settled,r.total,r.percent,r.gate,r.blockers.length]).toEqual([1,7,14,'BLOCKED',6]);
+    expect([r.settled,r.total,r.gate,r.blockers.length]).toEqual([1,7,'BLOCKED',6]);
+    expect(r).not.toHaveProperty('percent');
   });
   it('reproduces the golden priorities without changed expectations', () => {
     const r=analyze(golden);

@@ -391,7 +391,7 @@ describe('Phase 3B PDF page provenance lifecycle and review rendering', () => {
     expect(capturedBlob).toBeDefined();
     const parsed = JSON.parse(await capturedBlob!.text());
     expect(parsed).toEqual(buildJsonExport(analysis, provenance));
-    expect(parsed.schemaVersion).toBe('1.1.0');
+    expect(parsed.schemaVersion).toBe('1.2.0');
     expect(parsed.sourceProvenance.format).toBe('pdf');
     expect(parsed.sourceProvenance.pageCount).toBe(2);
     expect(parsed.sourceProvenance.evidencePages.find((e: { quote: { text: string } }) => e.quote.text === '5 pages')?.pages).toEqual([2]);

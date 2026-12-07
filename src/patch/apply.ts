@@ -16,7 +16,7 @@ export function applyPatch(input:unknown):PatchOutput{
   return PatchOutputSchema.parse({
     source,brief:after.brief,...diagnosticDiff(before,after),
     beforeSettled:before.settled,afterSettled:after.settled,total:after.total,
-    deltaPoints:after.percent-before.percent,gate:after.gate,blockers:after.blockers,
+    gate:after.gate,blockers:after.blockers,
     analysis:after,options,fieldChanges:fieldDiff(before,after),replyMapping,
   });
 }

@@ -10,7 +10,7 @@ for(const pack of ['website','general'] as const){
     const source=alreadyHasDeadline?`website\nNeed by ${day} Dec`:'website';
     const reply=alreadyHasDeadline?`${n} rupees`:`Need by ${day} Dec`;
     const p=applyPatch({source,reply,replyAuthor:'client',options:{pack}});
-    expect(p.afterSettled).toBeGreaterThanOrEqual(p.beforeSettled);expect(p.deltaPoints).toBeGreaterThanOrEqual(0);
+    expect(p.afterSettled).toBeGreaterThanOrEqual(p.beforeSettled);expect(p).not.toHaveProperty('deltaPoints');
     for(const id of [...p.added,...p.removed,...p.changed])expect(p.explanations.some(e=>e.diagnosticId===id&&e.reason.length>0)).toBe(true);
     assertZeroInvention(p.source,p.analysis);
    }),{seed:20261206,numRuns:100});

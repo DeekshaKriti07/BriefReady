@@ -38,10 +38,10 @@ export function buildJsonExport(r:Analysis,provenance?:ExtractionProvenance):Jso
   }]:[]),
  }:undefined;
  return JsonExportSchema.parse({
-  schemaVersion:'1.1.0',
+  schemaVersion:'1.2.0',
   packId:validated.packId,
   source:validated.source,
-  readiness:{settled:validated.settled,total:validated.total,percent:validated.percent,gate:validated.gate},
+  readiness:{settled:validated.settled,total:validated.total,gate:validated.gate},
   blockers:validated.blockers,
   brief:validated.brief,
   diagnostics:validated.diagnostics,
