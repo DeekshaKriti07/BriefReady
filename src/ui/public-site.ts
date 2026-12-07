@@ -7,7 +7,7 @@ function link(text:string,href:string):HTMLAnchorElement{
 /** Mount once, outside the live workspace. Internal navigation never reinitialises the editor/worker. */
 export function mountPublicSite():()=>void{
  const app=get('#app'),workspace=get<HTMLElement>('#app > main');workspace.id='workspace-content';
- workspace.querySelector('footer')?.remove();
+ workspace.querySelector(':scope > footer')?.remove();
  const header=get<HTMLElement>('.topbar'),nav=get<HTMLElement>('.topbar nav');
  const buildIdentity=document.getElementById('build-identity');if(buildIdentity)header.prepend(buildIdentity);
  const brand=get<HTMLAnchorElement>('.brand');brand.href='/';brand.dataset.siteLink='';
@@ -16,11 +16,11 @@ export function mountPublicSite():()=>void{
  const skip=get<HTMLAnchorElement>('.skip');
  const page=node('main','public-page');page.id='public-page';page.hidden=true;
  const footer=node('footer','site-footer');footer.setAttribute('aria-label','Site footer');
- const summary=node('div','footer-intro');summary.append(link('BriefReady','/'),node('p','','Clarity is a good place to start.'),node('span','footer-preview','Local core preview · evaluation pending'));
- const product=node('nav','footer-links');product.setAttribute('aria-label','Product');product.append(node('h2','','Explore'),link('Workspace','/#workspace'),link('About BriefReady','/about'),link('Help & guidance','/help'));
+ const summary=node('div','footer-intro');summary.append(link('BriefReady','/'),node('p','footer-manifesto','Clarity is a good place to start.'),node('p','footer-note','Keep the words. Question the assumptions. Begin with a shared understanding.'),node('span','footer-preview','Local core preview · evaluation pending'));
+ const product=node('nav','footer-links');product.setAttribute('aria-label','Product');product.append(node('h2','','Explore'),link('Workspace','/#workspace'),link('About BriefReady','/about'),link('Help & guidance','/help'),link('FAQs','/#faq'));
  const policies=node('nav','footer-links');policies.setAttribute('aria-label','Policies and limitations');policies.append(node('h2','','Good to know'),link('Privacy','/privacy'),link('Usage & limitations','/terms'));
  const bottom=node('div','footer-bottom');bottom.append(node('span','','No account. No cloud saving. Core-only edition.'),link('Back to top','#page-top'));
- footer.append(summary,product,policies,bottom);app.append(page,footer);header.id='page-top';
+ const motionButton=node('button','','Pause animations');motionButton.type='button';motionButton.dataset.motionToggle='';motionButton.setAttribute('aria-pressed','false');bottom.append(motionButton);footer.append(summary,product,policies,bottom);app.append(page,footer);header.id='page-top';
  const initialTitle=document.title;
  const render=(moveFocus:boolean)=>{
   const route=resolveSiteRoute(location.pathname),isWorkspace=route==='/';
@@ -36,7 +36,7 @@ export function mountPublicSite():()=>void{
   if(isWorkspace)nav.querySelector('a')?.setAttribute('aria-current','page');
   if(isWorkspace){
    document.title=initialTitle;
-   if(moveFocus){const target=location.hash==='#how-it-works'?get('#process-title'):get('#workspace-title');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
+   if(moveFocus){const targets:Record<string,string>={'#how-it-works':'#process-title','#faq':'#faq-title','#get-started':'#cta-title'};const target=get(targets[location.hash]??'#workspace-title');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
   }else{
    page.replaceChildren();
    const notFound=route==='/404';
