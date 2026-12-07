@@ -1,9 +1,10 @@
 import {renderStructuredBrief} from './structured-brief';
-import {renderLedger,renderScopeChanges,renderReplyMapping,type ChangeView} from './intelligence-panels';
+import {renderLedger,renderScopeChanges,renderReplyMapping} from './intelligence-panels';
+import type {SessionRevision} from '../history/session-history';
 import {matchesFilter,type ReviewFilter} from './workspace-model';
 import type { Analysis } from '../engine/analyze';
 import { findPdfPagesForSpan } from '../contract/schemas';
-import type { Diagnostic, ExtractionProvenance, PatchOutput, PdfPageSpan } from '../contract/schemas';
+import type { DecisionRecord, Diagnostic, ExtractionProvenance, PatchOutput, PdfPageSpan } from '../contract/schemas';
 import { detail, get, node } from './dom';
 import {formatAnalysisJson,formatQuestions} from './exports';
 import {verifiedDiagnostics} from '../engine/verify';
@@ -113,13 +114,25 @@ function renderQuestions(r:Analysis):void{
   if(r.questions.length){const area=node('div','question-export');const label=node('label','field-label','TOP FIVE · COPYABLE QUESTIONS');label.htmlFor='question-copy-text';const text=node('textarea');text.id='question-copy-text';text.readOnly=true;text.value=formatQuestions(r,'chat');text.rows=7;const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');const actions=node('div','question-copy-actions');for(const [format,title] of [['chat','Copy as chat'],['markdown','Copy Markdown'],['text','Copy plain text']] as const){const button=node('button','secondary-button',title);button.type='button';button.id=`copy-questions-${format}`;button.addEventListener('click',()=>{text.value=formatQuestions(r,format);void copy(text,feedback);});actions.append(button);}area.append(label,text,actions,feedback);host.append(area);}
   if(!r.questions.length)host.append(node('p','brief-note','No unanswered configured decision questions. Check any human-read blockers separately.'));
 }
-export function renderResults(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,preserveDraft=false,provenance?:ExtractionProvenance,changeView?:ChangeView):void{
+export function renderResults(
+  r:Analysis,
+  select:(start:number,end:number)=>void,
+  onRead?:(id:string,read:boolean)=>void,
+  preserveDraft=false,
+  provenance?:ExtractionProvenance,
+  history:readonly SessionRevision[]=[],
+  transitionIndex=0,
+  onSelectTransition:(index:number)=>void=()=>{},
+  decisionHistory:readonly DecisionRecord[]=[],
+):void{
   get('#results').hidden=false;get('#stale-note').hidden=true;
   get('#review-count').textContent=String(r.diagnostics.length);get('#question-count').textContent=String(r.questions.length);
   renderReadiness(r);renderReview(r,select,onRead,provenance);renderBrief(r,select,preserveDraft,provenance);renderQuestions(r);
   const ledger=document.querySelector<HTMLElement>('#panel-ledger');if(ledger)renderLedger(ledger,r,select,provenance);
-  const changes=document.querySelector<HTMLElement>('#panel-changes');if(changes)renderScopeChanges(changes,changeView,select);
-  const mapping=document.querySelector<HTMLElement>('#reply-mapping');if(mapping)renderReplyMapping(mapping,changeView,select);
+  const changes=document.querySelector<HTMLElement>('#panel-changes');if(changes)renderScopeChanges(changes,history,transitionIndex,onSelectTransition,select,decisionHistory);
+  const latestReply=[...history].reverse().find(rev=>rev.kind==='reply'&&rev.patch);
+  const latestIdx=latestReply?history.indexOf(latestReply):-1;
+  const mapping=document.querySelector<HTMLElement>('#reply-mapping');if(mapping)renderReplyMapping(mapping,latestIdx>0?history[latestIdx-1]?.analysis:undefined,latestReply?.patch,select);
   const ignored=get('#ignored');ignored.replaceChildren();
   const details=detail(`Ignored · ${r.ignored.length} spans`,r.ignored.length?r.ignored.map(s=>`“${s.text}” [${s.start}, ${s.end}) — greeting or politeness`):['No greetings or politeness spans were ignored. Grammatical filler tokens are excluded from residue, not treated as client evidence.']);ignored.append(details);
 }

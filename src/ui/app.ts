@@ -1,8 +1,8 @@
 import {clearStructuredDraft} from './structured-brief';
 import {createEvidenceInbox} from './evidence-inbox';
-import type {ChangeView} from './intelligence-panels';
+import {appendReply,startHistory,type SessionRevision} from '../history/session-history';
 import { EngineClient } from '../worker-bridge/client';
-import type { Analysis,AnalyzeOptions,ExtractionProvenance,PatchInput,PatchOutput } from '../contract/schemas';
+import type { Analysis,AnalyzeOptions,DecisionRecord,ExtractionProvenance,PatchInput,PatchOutput } from '../contract/schemas';
 import { extractFile } from '../extract/extract';
 import { createEditor } from './editor';
 import { get } from './dom';
@@ -22,7 +22,7 @@ export function startApp(shell:string):void{
   get('#app').innerHTML=shell;
   let engine:EngineClient|undefined;let session:Session|undefined;
   let currentProvenance:ExtractionProvenance|undefined;
-  let changeView:ChangeView|undefined;let localVersion=1;
+  let sessionHistory:SessionRevision[]=[];let transitionIndex=0;let decisionHistory:DecisionRecord[]=[];
   let busy=false;let revision=0;let internalEdit=false;
   const button=get<HTMLButtonElement>('#analyze');
   const loadFileButton=get<HTMLButtonElement>('#load-file');const fileInput=get<HTMLInputElement>('#request-file');
@@ -64,7 +64,7 @@ export function startApp(shell:string):void{
     const expected=session;editor.mark(session.analysis.diagnostics);
     renderResults(session.analysis,(start,end)=>{
       if(session===expected&&fresh())editor.select(start,end);else get('#live-status').textContent='Source changed. Clarify again before selecting evidence.';
-    },(id,read)=>{void acknowledge(id,read);},preserveDraft,session.provenance,changeView);refreshReply();
+    },(id,read)=>{void acknowledge(id,read);},preserveDraft,session.provenance,sessionHistory,transitionIndex,nextIndex=>{transitionIndex=nextIndex;render(true);},decisionHistory);refreshReply();
   };
   const announce=(r:Analysis,prefix='Analysis complete.')=>{get('#live-status').textContent=`${prefix} ${r.diagnostics.length} diagnostics. ${r.settled} of ${r.total} decisions settled. ${r.gate}.`;};
   const showError=(selector:string,error:unknown)=>{get(selector).hidden=false;get(selector).textContent=error instanceof Error?error.message:'The local check failed. Please try again.';};
@@ -87,7 +87,7 @@ export function startApp(shell:string):void{
   }
 
   get('#clear').addEventListener('click',()=>{
-    if(busy)return;inbox.clear();clearStructuredDraft();changeView=undefined;localVersion=1;currentProvenance=provenanceOnClear();setEditorProgrammatically('');session=undefined;get('#results').hidden=true;get('#error').hidden=true;get('#reply-error').hidden=true;get('#patch-summary').hidden=true;
+    if(busy)return;inbox.clear();clearStructuredDraft();sessionHistory=[];transitionIndex=0;decisionHistory=[];currentProvenance=provenanceOnClear();setEditorProgrammatically('');session=undefined;get('#results').hidden=true;get('#error').hidden=true;get('#reply-error').hidden=true;get('#patch-summary').hidden=true;
     get('#live-status').textContent='Workspace cleared. Nothing was stored.';get<HTMLInputElement>('#declared-owner').checked=false;get<HTMLInputElement>('#reference-date').value='';
     reply.value='';replyClient.checked=false;replyOwner.checked=false;refreshReply();editor.focus();
   });
@@ -104,7 +104,7 @@ export function startApp(shell:string):void{
     try{
       const r=await engine.analyze(source,options,readIds);
       if(version!==revision){get('#live-status').textContent='The input changed while reading. Clarify again for current results.';return;}
-      changeView=undefined;localVersion=1;session={analysis:r,options,readIds:r.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision,provenance:runProvenance};
+      sessionHistory=startHistory(r);transitionIndex=0;decisionHistory=[];session={analysis:r,options,readIds:r.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision,provenance:runProvenance};
       document.body.dataset.workerReady='true';get('#patch-summary').hidden=true;get('#reply-error').hidden=true;render();announce(r);window.dispatchEvent(new CustomEvent('briefready:analysis',{detail:r}));
       get('#results-title').focus({preventScroll:true});get('#results').scrollIntoView({behavior:'instant',block:'start'});
     }catch(error){showError('#error',error);get('#live-status').textContent='Request could not be analysed.';}
@@ -121,7 +121,7 @@ export function startApp(shell:string):void{
       setEditorProgrammatically(p.source);
       const nextProvenance=provenanceOnPatch(baseline.provenance,baseline.analysis.source,p.source);
       currentProvenance=nextProvenance;
-      changeView={before:baseline.analysis,patch:p,version:localVersion++};revision++;session={analysis:p.analysis,options:p.options,readIds:p.analysis.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision,provenance:nextProvenance};
+      sessionHistory=appendReply(sessionHistory,p);transitionIndex=Math.max(0,sessionHistory.length-2);revision++;session={analysis:p.analysis,options:p.options,readIds:p.analysis.diagnostics.filter(d=>d.ruleId==='BR-000'&&d.readByYou).map(d=>d.id),revision,provenance:nextProvenance};
       get<HTMLInputElement>('#declared-owner').checked=Boolean(p.options.declaredContentOwner);
       reply.value='';replyClient.checked=false;replyOwner.checked=false;
       render();renderPatchSummary(p);window.dispatchEvent(new CustomEvent('briefready:patch',{detail:{reply:request.reply,owner:Boolean(request.declareReplyContentOwner&&p.options.declaredContentOwner)}}));window.dispatchEvent(new CustomEvent('briefready:analysis',{detail:p.analysis}));announce(p.analysis,'Reply applied.');
