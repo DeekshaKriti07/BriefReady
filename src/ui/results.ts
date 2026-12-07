@@ -42,15 +42,14 @@ export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,en
 function renderReadiness(r:Analysis):void{
   const host=get('#readiness');host.replaceChildren();
   const banner=node('div',`readiness-banner ${r.gate==='READY'?'ready':'blocked'}`);
-  const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate));
-  const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} decisions settled`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
+  const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate==='READY'?'READY FOR REVIEW':'BLOCKED'));
+  const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} required decisions have verified evidence`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
   const meter=node('div','readiness-meter');meter.append(node('strong','settled-count',`${r.settled}/${r.total}`),node('span','','decisions settled'));
   banner.append(gate,summary,meter);host.append(banner);
   const decisions=node('div','decision-strip');
   for(const field of r.brief.fields){const settled=field.status==='settled';decisions.append(node('span',settled?'decision settled':'decision unresolved',`${settled?'✓':'○'} ${labels[field.slot]??field.slot}`));}
-  host.append(decisions,node('p','gate-note','The blocker list decides the gate—not the percentage. READY does not mean feasible, estimated, approved or complete.'));
+  host.append(decisions,node('p','gate-note','Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off. The blocker list decides the gate.'));
   if(r.blockers.length)host.append(detail(`View ${r.blockers.length} blockers`,r.blockers.map(id=>{const d=r.diagnostics.find(d=>d.id===id);return labels[id]??(d?.quote?`Human read needed: “${d.quote.text}” [${d.quote.start}, ${d.quote.end})`:id);})));
-
 }
 
 export function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,provenance?:ExtractionProvenance):void{
@@ -124,11 +123,12 @@ export function renderResults(
   transitionIndex=0,
   onSelectTransition:(index:number)=>void=()=>{},
   decisionHistory:readonly DecisionRecord[]=[],
+  onDecision?:(conflictId:string,selectedDiagnosticId?:string)=>void,
 ):void{
   get('#results').hidden=false;get('#stale-note').hidden=true;
   get('#review-count').textContent=String(r.diagnostics.length);get('#question-count').textContent=String(r.questions.length);
   renderReadiness(r);renderReview(r,select,onRead,provenance);renderBrief(r,select,preserveDraft,provenance);renderQuestions(r);
-  const ledger=document.querySelector<HTMLElement>('#panel-ledger');if(ledger)renderLedger(ledger,r,select,provenance);
+  const ledger=document.querySelector<HTMLElement>('#panel-ledger');if(ledger)renderLedger(ledger,r,select,provenance,decisionHistory,onDecision);
   const changes=document.querySelector<HTMLElement>('#panel-changes');if(changes)renderScopeChanges(changes,history,transitionIndex,onSelectTransition,select,decisionHistory);
   const latestReply=[...history].reverse().find(rev=>rev.kind==='reply'&&rev.patch);
   const latestIdx=latestReply?history.indexOf(latestReply):-1;
@@ -141,8 +141,8 @@ export function renderPatchSummary(p:PatchOutput):void{
   const host=get('#patch-summary');host.replaceChildren();host.hidden=false;
   const before=p.beforeSettled,after=p.afterSettled;
   const top=node('div','patch-summary-top');
-  const title=node('div');title.append(node('span','eyebrow','REPLY APPLIED'),node('h3','',`${before}% → ${after}%`));
-  top.append(title,node('span','delta-badge',`${before} → ${after} settled`));host.append(top);
+  const title=node('div');title.append(node('span','eyebrow','REPLY APPLIED'),node('h3','',`${before} → ${after} of ${p.total} settled`));
+  top.append(title,node('span','delta-badge',p.gate==='READY'?'READY FOR REVIEW':'BLOCKED'));host.append(top);
   host.append(node('p','',`${p.beforeSettled} → ${p.afterSettled} of ${p.total} decisions settled. Original source preserved; combined source: ${p.source.length.toLocaleString('en-US')} characters.`));
   const fields=node('div','patch-fields');
   for(const change of p.fieldChanges){const row=node('div','patch-field');row.append(node('strong','',labels[change.slot]??change.slot),node('span','',`${change.before.value} → ${change.after.value}`));fields.append(row);}
