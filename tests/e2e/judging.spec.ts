@@ -19,6 +19,13 @@ test('J1 judging core acceptance and exact export formats',async({page})=>{
  await page.locator('#tab-questions').click();await expect(page.locator('#question-copy-text')).toHaveValue(/To clarify your request:/);
  await page.locator('#client-reply').fill(REPLY_TEXT);await page.locator('#reply-client').check();await page.locator('#reply-owner').check();await page.locator('#apply-reply').click();
  await expect(page.locator('.settled-count')).toHaveText('4/7');await expect(page.locator('.gate strong')).toHaveText('BLOCKED');
+ await page.locator('#tab-brief').click();
+ const [mdDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download-markdown').click()]);
+ expect(mdDownload.suggestedFilename()).toBe('briefready-brief.md');
+ const [txtDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download-text').click()]);
+ expect(txtDownload.suggestedFilename()).toBe('briefready-brief.txt');
+ const [jsonDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download-json').click()]);
+ expect(jsonDownload.suggestedFilename()).toBe('briefready-analysis.json');
 });
 test('J2 judging keyboard tabs and manually edited brief',async({page})=>{
  await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
