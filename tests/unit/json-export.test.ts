@@ -286,4 +286,45 @@ describe('structured JSON export', () => {
     wrongPageCount.sourceProvenance!.pageCount = 3;
     expect(JsonExportSchema.safeParse(wrongPageCount).success).toBe(false);
   });
+
+  it('exports reviewed conflict decision history and rejects tampered selected records', () => {
+    const base = analyze('website. 5 pages. 8 pages.');
+    const conflict = base.conflicts[0]!;
+    const fivePages = conflict.evidence.find(item => item.quote.text === '5 pages')!;
+    const record = {
+      id: `${conflict.id}:rev-1`,
+      conflictId: conflict.id,
+      slot: 'pages',
+      selectedDiagnosticId: fivePages.diagnosticId,
+      quote: fivePages.quote,
+      revision: 1,
+      status: 'selected' as const,
+      reviewedByUser: true as const,
+    };
+    const resolvedAnalysis = {
+      ...base,
+      brief: {
+        ...base.brief,
+        fields: base.brief.fields.map(field =>
+          field.slot === 'pages'
+            ? { slot: 'pages', status: 'settled' as const, value: fivePages.quote.text, evidenceIds: [fivePages.diagnosticId] }
+            : field,
+        ),
+        checklist: [
+          ...base.brief.checklist,
+          { text: fivePages.quote.text, evidenceIds: [fivePages.diagnosticId] },
+        ],
+      },
+      blockers: base.blockers.filter(b => b !== conflict.id),
+      settled: base.settled + 1,
+      decisionHistory: [record],
+    };
+    const exported = buildJsonExport(resolvedAnalysis);
+    expect(JsonExportSchema.safeParse(exported).success).toBe(true);
+    expect(exported.decisionHistory).toEqual([record]);
+
+    const tampered = structuredClone(exported);
+    tampered.decisionHistory[0]!.quote!.text = '99 pages';
+    expect(JsonExportSchema.safeParse(tampered).success).toBe(false);
+  });
 });

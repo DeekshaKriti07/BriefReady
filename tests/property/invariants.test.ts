@@ -1,6 +1,7 @@
 import { describe,expect,it } from 'vitest';
 import fc from 'fast-check';
 import { analyze } from '../../src/engine/analyze';
+import { reviewDecision } from '../../src/decisions/review';
 import { assertZeroInvention,fieldValues } from '../helpers/oracles';
 const userExamples=[
   'Build a modern website quickly',
@@ -32,6 +33,21 @@ for(const pack of ['website','general'] as const){
         expect(after.diagnostics.some(d=>d.ruleId==='BR-000'&&d.quote?.text==='qxzvunknown')).toBe(true);
         expect(fieldValues(after)).toEqual(fieldValues(before));
       }),{seed:20261204,numRuns:100});
+    });
+    it('multiple independent conflict choices do not overwrite each other and preserve exact evidence (50 cases)',()=>{
+      fc.assert(fc.property(fc.integer({min:0,max:1}),fc.integer({min:0,max:1}),(pageIdx,deadlineIdx)=>{
+        const source="website. 5 pages. 8 pages. Need by 20 Dec. Need by 25 Dec.";
+        const base=analyze(source,{pack});
+        if(base.conflicts.length<2)return;
+        const pagesConflict=base.conflicts.find(c=>c.slot==='pages')!;
+        const deadlineConflict=base.conflicts.find(c=>c.slot==='deadline')!;
+        const pageChoice=pagesConflict.evidence[pageIdx%pagesConflict.evidence.length]!;
+        const deadlineChoice=deadlineConflict.evidence[deadlineIdx%deadlineConflict.evidence.length]!;
+        const afterFirst=reviewDecision(base,[],{conflictId:pagesConflict.id,selectedDiagnosticId:pageChoice.diagnosticId});
+        const afterSecond=reviewDecision(base,afterFirst.history,{conflictId:deadlineConflict.id,selectedDiagnosticId:deadlineChoice.diagnosticId});
+        expect(afterSecond.analysis.brief.fields.find(f=>f.slot==='pages')).toEqual({slot:'pages',status:'settled',value:pageChoice.quote.text,evidenceIds:[pageChoice.diagnosticId]});
+        expect(afterSecond.analysis.brief.fields.find(f=>f.slot==='deadline')).toEqual({slot:'deadline',status:'settled',value:deadlineChoice.quote.text,evidenceIds:[deadlineChoice.diagnosticId]});
+      }),{seed:20261207,numRuns:50});
     });
   });
 }

@@ -4,7 +4,7 @@ import {
   findPdfPagesForSpan,
   JsonExportSchema,
 } from '../contract/schemas';
-import type { Analysis, ExtractionProvenance, JsonExport } from '../contract/schemas';
+import type { Analysis, DecisionRecord, ExtractionProvenance, JsonExport } from '../contract/schemas';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated'};
 /** View-only annotations: never promoted into contract fields, evidence or readiness. */
 export function buildBriefText(r:Analysis):string{
@@ -24,7 +24,11 @@ export function formatQuestions(r:Analysis,format:'chat'|'markdown'|'text'):stri
  return (format==='chat'?'To clarify your request:\n\n':format==='markdown'?'## Clarification questions\n\n':'')+lines;
 }
 /** Builds a deterministic, Zod-validated export from the original verified analysis and optional provenance. */
-export function buildJsonExport(r:Analysis,provenance?:ExtractionProvenance):JsonExport{
+export function buildJsonExport(
+  r:Analysis,
+  provenance?:ExtractionProvenance,
+  decisionHistory?:readonly DecisionRecord[],
+):JsonExport{
  const validated=AnalysisSchema.parse(r);
  const parsedProvenance=provenance?ExtractionProvenanceSchema.parse(provenance):undefined;
  const sourceProvenance=parsedProvenance?.format==='pdf'&&parsedProvenance.pdf?{
@@ -47,10 +51,15 @@ export function buildJsonExport(r:Analysis,provenance?:ExtractionProvenance):Jso
   diagnostics:validated.diagnostics,
   ignored:validated.ignored,
   conflicts:validated.conflicts,
+  decisionHistory:decisionHistory?[...decisionHistory]:(validated.decisionHistory??[]),
   questions:validated.questions,
   ...(sourceProvenance?{sourceProvenance}:{}),
  });
 }
-export function formatAnalysisJson(r:Analysis,provenance?:ExtractionProvenance):string{
- return `${JSON.stringify(buildJsonExport(r,provenance),null,2)}\n`;
+export function formatAnalysisJson(
+  r:Analysis,
+  provenance?:ExtractionProvenance,
+  decisionHistory?:readonly DecisionRecord[],
+):string{
+ return `${JSON.stringify(buildJsonExport(r,provenance,decisionHistory),null,2)}\n`;
 }
