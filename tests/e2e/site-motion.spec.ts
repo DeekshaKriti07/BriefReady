@@ -18,5 +18,5 @@ test('M3 global pause and native FAQ keyboard controls preserve heading focus ta
  await page.locator('#get-started .marketing-primary').click();await expect(page.locator('#workspace-title')).toBeFocused();
 });
 test('M4 dynamic results headings animate without changing analysis or accessible names',async({page})=>{
- await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');await page.locator('#try-example').click();await page.locator('#analyze').click();await expect(page.locator('.percent')).toHaveText('14%');await expect(page.locator('.diagnostic h4 .heading-spring').first()).toBeAttached();await expect(page.locator('#results-title')).toBeFocused();
+ await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');await page.locator('.cm-content').fill('Build a modern website quickly');await page.locator('#analyze').click();await expect(page.locator('.settled-count')).toHaveText('1/7');await expect(page.locator('.diagnostic h4 .heading-spring').first()).toBeAttached();await expect(page.locator('#results-title')).toBeFocused();
 });

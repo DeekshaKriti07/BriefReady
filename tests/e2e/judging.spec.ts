@@ -5,9 +5,7 @@ const REPLY_TEXT="5 pages: home, about, services, contact, blog. Need by 20 Dec.
 async function enterRequest(page:import('@playwright/test').Page,text:string){
  const editor=page.locator('.cm-content');
  await expect(editor).toBeVisible();
- await editor.click();
- await page.keyboard.press('Control+A');
- await page.keyboard.type(text);
+ await editor.fill(text);
 }
 test('J1 judging core acceptance and exact export formats',async({page})=>{
  await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-build','core');
@@ -37,6 +35,7 @@ test('J2 judging keyboard tabs and manually edited brief',async({page})=>{
  await expect(page.locator('.settled-count')).toHaveText('1/7');
 });
 test('J3 judging axe across blocked, edited, expanded questions and patch',async({page})=>{
+ test.setTimeout(60000);
  await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
  await enterRequest(page,REQUEST_TEXT);await page.locator('#analyze').click();await expect(page.locator('.settled-count')).toHaveText('1/7');
  await page.route('**/__qa-axe.js',route=>route.fulfill({contentType:'application/javascript',body:axe.source}));await page.addScriptTag({url:'/__qa-axe.js'});

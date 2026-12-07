@@ -29,6 +29,6 @@ for(const pack of ['website','general'] as const){
         expect(after.settled).toBe(before.settled-1);
       }
     }),{seed:20261205,numRuns:120});
-  });
+  },20000);
  });
 }

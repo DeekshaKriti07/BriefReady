@@ -15,10 +15,15 @@ export function conflictFeed(analysis:Analysis):ConflictFeed{
  if(raw===undefined)return {state:'unavailable',conflicts:[]};
  const parsed=ConflictFeedSchema.safeParse(raw);
  if(!parsed.success)return {state:'invalid',conflicts:[]};
- const valid=parsed.data.every(c=>analysis.brief.fields.some(f=>f.slot===c.slot&&f.status==='unresolved')&&c.evidence.every(e=>{
-  const d=analysis.diagnostics.find(d=>d.id===e.diagnosticId);
-  return d?.slot===c.slot&&d.quote?.start===e.quote.start&&d.quote?.end===e.quote.end&&d.quote?.text===e.quote.text&&analysis.source.slice(e.quote.start,e.quote.end)===e.quote.text;
- }));
+ const valid=parsed.data.every(c=>{
+  const field=analysis.brief.fields.find(f=>f.slot===c.slot);
+  const active=analysis.decisionHistory?.filter(d=>d.conflictId===c.id).sort((a,b)=>b.revision-a.revision)[0];
+  const fieldOk=field?.status==='unresolved'||(field?.status==='settled'&&active?.status==='selected'&&active.selectedDiagnosticId===field.evidenceIds[0]);
+  return fieldOk&&c.evidence.every(e=>{
+   const d=analysis.diagnostics.find(d=>d.id===e.diagnosticId);
+   return d?.slot===c.slot&&d.quote?.start===e.quote.start&&d.quote?.end===e.quote.end&&d.quote?.text===e.quote.text&&analysis.source.slice(e.quote.start,e.quote.end)===e.quote.text;
+  });
+ });
  return valid?{state:'available',conflicts:parsed.data}:{state:'invalid',conflicts:[]};
 }
 const MappingSchema=z.discriminatedUnion('status',[

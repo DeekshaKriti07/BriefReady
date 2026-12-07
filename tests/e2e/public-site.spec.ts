@@ -7,10 +7,10 @@ for(const path of ['/about','/privacy','/terms','/help']){
  });
 }
 test('internal links and browser back/forward preserve analysis and manual draft',async({page})=>{
- await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');await page.locator('#try-example').click();await page.locator('#analyze').click();await expect(page.locator('.percent')).toHaveText('14%');
+ await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');await page.locator('.cm-content').fill('Build a modern website quickly');await page.locator('#analyze').click();await expect(page.locator('.settled-count')).toHaveText('1/7');
  await page.locator('#tab-brief').click();await page.locator('#brief-text').fill('My reviewed draft');
  await page.getByRole('contentinfo').getByRole('link',{name:'Privacy',exact:true}).click();await expect(page.locator('#page-heading')).toHaveAccessibleName('Privacy, in plain language.');
- await page.goBack();await expect(page.locator('#brief-text')).toHaveValue('My reviewed draft');await expect(page.locator('.percent')).toHaveText('14%');
+ await page.goBack();await expect(page.locator('#brief-text')).toHaveValue('My reviewed draft');await expect(page.locator('.settled-count')).toHaveText('1/7');
  await page.goForward();await expect(page.locator('#page-heading')).toHaveAccessibleName('Privacy, in plain language.');
 });
 test('unknown URL renders a safe 404 and can recover',async({page})=>{

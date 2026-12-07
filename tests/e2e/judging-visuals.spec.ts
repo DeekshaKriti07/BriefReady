@@ -11,8 +11,8 @@ for(const width of [375,768,1440]){
   mkdirSync('evidence/visual-baselines',{recursive:true});
   await page.screenshot({path:`evidence/visual-baselines/workspace-${width}.png`,fullPage:true,animations:'disabled'});
   if(width===1440)await page.screenshot({path:'evidence/visual-baselines/build-judging.png',fullPage:true,animations:'disabled'});
-  await page.locator('#try-example').click();await page.locator('#analyze').click();
-  await expect(page.locator('.percent')).toHaveText('14%');
+  await page.locator('.cm-content').fill('Build a modern website quickly');await page.locator('#analyze').click();
+  await expect(page.locator('.settled-count')).toHaveText('1/7');
   await page.screenshot({path:`evidence/visual-baselines/results-${width}.png`,fullPage:true,animations:'disabled'});
  });
 }
