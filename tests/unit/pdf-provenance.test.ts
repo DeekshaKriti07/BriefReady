@@ -174,6 +174,17 @@ afterEach(() => {
 });
 
 describe('Phase 3B PDF page provenance lifecycle and review rendering', () => {
+  it('renders a visible conflict explanation with both exact competing quotes', () => {
+    const { byId } = installMinimalDom();
+    const analysis = analyze('website. 5 pages. 8 pages.');
+    renderResults(analysis, () => {});
+    const review = byId.get('panel-review')!;
+    const conflicts = review.findAll(el => el.className.includes('conflict-card'));
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]!.findAll(el => el.tagName === 'H4')[0]?.textContent).toBe('Pages conflict');
+    const quotes = conflicts[0]!.findAll(el => el.className.includes('source-quote')).map(el => el.textContent);
+    expect(quotes).toEqual(['“5 pages”', '“8 pages”']);
+  });
   it('1. renders PDF page labels on review diagnostics and preserves selection', () => {
     const { byId } = installMinimalDom();
     const extracted = makePdfExtraction(['Build a modern website quickly', '5 pages']);

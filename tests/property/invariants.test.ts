@@ -13,7 +13,12 @@ for(const pack of ['website','general'] as const){
   describe(`M2 zero-invention: ${pack} — generated property data, NOT corpus`,()=>{
     it('V1 exact source spans, V2 independent word oracle, V3 exact holes (250 generated cases)',()=>{
       fc.assert(fc.property(arbitraryText,fc.boolean(),(source,declaredContentOwner)=>{
-        assertZeroInvention(source,analyze(source,{pack,declaredContentOwner}));
+        const result=analyze(source,{pack,declaredContentOwner});
+        assertZeroInvention(source,result);
+        for(const conflict of result.conflicts)for(const evidence of conflict.evidence){
+          expect(source.slice(evidence.quote.start,evidence.quote.end)).toBe(evidence.quote.text);
+          expect(result.brief.fields.find(field=>field.slot===conflict.slot)?.status).toBe('unresolved');
+        }
       }),{seed:20261203,numRuns:250});
     });
     it('checks V1–V3 on the three user-provided examples (no new golden expectations)',()=>{

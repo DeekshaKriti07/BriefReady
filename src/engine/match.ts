@@ -2,7 +2,7 @@ import type { Pack } from '../contract/schemas';
 import { hasSequence, sequenceAt, tokenize, words } from './text';
 import type { Segment, Token } from './text';
 export type Rule = Pack['rules'][number];
-export interface Candidate { rule: Rule; start: number; end: number; tokenStart: number; tokenEnd: number; segment: Segment; tokens: Token[]; coverageStart?: number; featureCount?: number; relative?: boolean; trace: string[] }
+export interface Candidate { rule: Rule; start: number; end: number; tokenStart: number; tokenEnd: number; segment: Segment; tokens: Token[]; coverageStart?: number; featureCount?: number; relative?: boolean; alternative?: boolean; trace: string[] }
 
 function isNumber(token: Token | undefined): boolean {
   return Boolean(token && /^\d+$/.test(token.lower));
@@ -24,6 +24,7 @@ export function matchRules(pack: Pack, clause: Segment): Candidate[] {
       let last: number | undefined;
       let first=i;let coverageStart:number|undefined;
       let relative = false;
+      let alternative = false;
       let featureCount: number | undefined;
       const phrases = [...(pattern.type==='phrase' ? [pattern.tokens] : []), ...(rule.alternatives ?? [])];
       for (const phrase of phrases) if (sequenceAt(tokens,i,phrase)) {
@@ -34,6 +35,9 @@ export function matchRules(pack: Pack, clause: Segment): Candidate[] {
       if (pattern.type==='number+noun' && isNumber(tokens[i]) && pattern.nouns.includes(tokens[i+1]?.lower ?? '')) {
         last=i+1;
         if (rule.slot==='pages' && tokens[i+2]?.lower===':') last=tokens.length-1;
+      }
+      if (pattern.type==='number+noun' && isNumber(tokens[i]) && tokens[i+1]?.lower==='or' && isNumber(tokens[i+2]) && pattern.nouns.includes(tokens[i+3]?.lower ?? '')) {
+        last=i+3;alternative=true;
       }
       if (pattern.type==='list') {
         const intro: string | undefined=pattern.introducers.find(p=>sequenceAt(tokens,i,words(p)));
@@ -68,7 +72,7 @@ export function matchRules(pack: Pack, clause: Segment): Candidate[] {
         if(pattern.type==='list'&&clause.delimiter.startsWith('??'))found.end=clause.end+2;
         found.trace[1]=`Source span [${found.start}, ${found.end}) in UTF-16 code units`;
         if(coverageStart!==undefined)found.trace.push('List introducer/adjacent coordination is structural syntax, not a feature.');
-        matches.push({...found,coverageStart,relative,featureCount});
+        matches.push({...found,coverageStart,relative,featureCount,alternative});
       }
     }
   }
@@ -85,10 +89,10 @@ export function resolveConflicts(candidates: Candidate[]): Candidate[] {
   return kept.sort((a,b)=>a.start-b.start);
 }
 
-export function guard(pack: Pack,c:Candidate): {unclear:boolean;trace:string[];covered:Token[]} {
+export function guard(pack: Pack,c:Candidate): {unclear:boolean;negated:boolean;hedged:boolean;trace:string[];covered:Token[]} {
   const before=c.tokens.slice(Math.max(0,c.tokenStart-pack.settings.negationWindow),c.tokenStart);
   const near=c.tokens.slice(Math.max(0,c.tokenStart-3),Math.min(c.tokens.length,c.tokenEnd+4));
   const negated=before.some(t=>pack.negations.includes(t.lower));
-  const hedged=pack.hedges.some(h=>h!=='??'&&hasSequence(near,h)) || (c.tokenEnd===c.tokens.length-1 && c.segment.delimiter.includes('??'));
-  return {unclear:negated||hedged,trace:[...(negated?[`Negation guard: cue within ${pack.settings.negationWindow} preceding tokens`]:[]),...(hedged?['Hedge guard: nearby or in-span uncertainty cue']:[])],covered:[...before.filter(t=>pack.negations.includes(t.lower)),...near.filter(t=>pack.hedges.some(h=>words(h).includes(t.lower)))]};
+  const hedged=Boolean(c.alternative)||pack.hedges.some(h=>h!=='??'&&hasSequence(near,h)) || (c.tokenEnd===c.tokens.length-1 && c.segment.delimiter.includes('??'));
+  return {unclear:negated||hedged,negated,hedged,trace:[...(negated?[`Negation guard: cue within ${pack.settings.negationWindow} preceding tokens`]:[]),...(c.alternative?['Alternative guard: multiple scalar values joined by “or”']:hedged?['Hedge guard: nearby or in-span uncertainty cue']:[])],covered:[...before.filter(t=>pack.negations.includes(t.lower)),...near.filter(t=>pack.hedges.some(h=>words(h).includes(t.lower)))]};
 }

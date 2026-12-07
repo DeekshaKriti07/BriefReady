@@ -49,6 +49,39 @@ describe('structured JSON export', () => {
     expect(JSON.parse(first)).toEqual(buildJsonExport(analyze(example1)));
   });
 
+  it('exports blocked conflict evidence and rejects an unexplained conflict blocker', () => {
+    const analysis = analyze('website. 5 pages. 8 pages.');
+    const exported = buildJsonExport(analysis);
+    expect(exported.conflicts).toEqual(analysis.conflicts);
+    expect(exported.conflicts[0]).toMatchObject({
+      id: 'conflict:pages',
+      slot: 'pages',
+      evidence: [
+        { quote: { text: '5 pages', start: 9, end: 16 } },
+        { quote: { text: '8 pages', start: 18, end: 25 } },
+      ],
+    });
+    expect(exported.blockers).toContain('conflict:pages');
+    expect(exported.blockers).not.toContain('pages');
+    expect(exported.readiness.gate).toBe('BLOCKED');
+    expect(JsonExportSchema.safeParse(exported).success).toBe(true);
+
+    const missingExplanation = structuredClone(exported);
+    missingExplanation.conflicts = [];
+    expect(JsonExportSchema.safeParse(missingExplanation).success).toBe(false);
+  });
+
+  it('preserves PDF page provenance for every exported conflict quote', () => {
+    const source='website. 5 pages.\n\n8 pages.';
+    const provenance:ExtractionProvenance={format:'pdf',pdf:{pageCount:2,pages:[
+      {page:1,start:0,end:17,hasText:true},{page:2,start:19,end:27,hasText:true},
+    ]}};
+    const exported=buildJsonExport(analyze(source),provenance);
+    const evidence=exported.conflicts[0]!.evidence;
+    expect(evidence.map(item=>item.quote.text)).toEqual(['5 pages','8 pages']);
+    expect(evidence.map(item=>exported.sourceProvenance!.evidencePages.find(ref=>ref.diagnosticId===item.diagnosticId)?.pages)).toEqual([[1],[2]]);
+  });
+
   it('preserves exact UTF-16 offsets for emoji surrogate pairs', () => {
     const source = '😀 website\n5 pages';
     const analysis = analyze(source);

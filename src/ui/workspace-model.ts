@@ -22,7 +22,7 @@ export function conflictFeed(analysis:Analysis):ConflictFeed{
  return valid?{state:'available',conflicts:parsed.data}:{state:'invalid',conflicts:[]};
 }
 const MappingSchema=z.discriminatedUnion('status',[
- z.strictObject({status:z.literal('mapped'),mappings:z.array(z.strictObject({slot:z.string(),questionRuleId:z.string(),diagnosticIds:z.array(z.string()).min(1)})).min(1)}),
+ z.strictObject({status:z.literal('mapped'),mappings:z.array(z.strictObject({slot:z.string(),questionRuleId:z.string(),diagnosticIds:z.array(z.string()).min(1)})).min(1),unresolved:z.array(z.strictObject({slot:z.string().min(1),diagnosticIds:z.array(z.string()).min(1),reason:z.enum(['ambiguous','conflict'])})).min(1).optional()}),
  z.strictObject({status:z.literal('ambiguous'),candidateSlots:z.array(z.string()).min(1),diagnosticIds:z.array(z.string()).min(1)}),
  z.strictObject({status:z.literal('unmapped'),diagnosticIds:z.array(z.string())}),
 ]);
@@ -30,7 +30,7 @@ export function replyFeed(patch:PatchOutput,before:Analysis):{state:'unavailable
  const raw=(patch as unknown as Record<string,unknown>).replyMapping;
  if(raw===undefined)return {state:'unavailable'};
  const parsed=MappingSchema.safeParse(raw);if(!parsed.success)return {state:'invalid'};
- const m=parsed.data,ids=m.status==='mapped'?m.mappings.flatMap(x=>x.diagnosticIds):m.diagnosticIds;
+ const m=parsed.data,ids=m.status==='mapped'?[...m.mappings.flatMap(x=>x.diagnosticIds),...(m.unresolved??[]).flatMap(x=>x.diagnosticIds)]:m.diagnosticIds;
  const inReply=patch.source.startsWith(before.source+'\n')&&ids.every(id=>{const q=patch.analysis.diagnostics.find(d=>d.id===id)?.quote;return q&&q.start>=before.source.length+1&&patch.source.slice(q.start,q.end)===q.text;});
  if(!inReply)return {state:'invalid'};
  if(m.status==='mapped'&&!m.mappings.every(item=>[...before.questions,...patch.analysis.questions].some(q=>q.slot===item.slot&&q.ruleId===item.questionRuleId)&&patch.brief.fields.some(f=>f.slot===item.slot&&f.status==='settled')&&item.diagnosticIds.every(id=>patch.analysis.diagnostics.some(d=>d.id===id&&d.slot===item.slot&&d.status==='ok'))))return {state:'invalid'};
