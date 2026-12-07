@@ -37,7 +37,9 @@ export function startApp(shell:string):void{
   const markResultsStale=()=>{
     revision++;window.dispatchEvent(new Event('briefready:sourcechanged'));
     if(session){get('#stale-note').hidden=false;editor.mark([]);}
-    document.querySelectorAll<HTMLInputElement>('.read-ack input').forEach(input=>{input.disabled=true;});refreshReply();
+    document.querySelectorAll<HTMLInputElement>('.read-ack input, input[name^="decision-"]').forEach(input=>{input.disabled=true;});
+    document.querySelectorAll<HTMLButtonElement>('[id^="record-decision-"], [id^="clear-decision-"]').forEach(btn=>{btn.disabled=true;});
+    refreshReply();
   };
   const onManualSourceEdit=()=>{
     if(internalEdit)return;
@@ -53,12 +55,18 @@ export function startApp(shell:string):void{
   get('#clear-inbox').addEventListener('click',()=>{if(!busy)inbox.clear();});
   const optionsFromUI=():AnalyzeOptions=>({declaredContentOwner:get<HTMLInputElement>('#declared-owner').checked,referenceDate:get<HTMLInputElement>('#reference-date').value||undefined});
   const setBusy=(value:boolean)=>{
-    busy=value;button.disabled=value||!engine;loadFileButton.disabled=value;get('#results').setAttribute('aria-busy',String(value));
+    busy=value;button.disabled=value||!engine;loadFileButton.disabled=value;get<HTMLButtonElement>('#clear').disabled=value;get('#results').setAttribute('aria-busy',String(value));
     reply.readOnly=value;replyClient.disabled=value;replyOwner.disabled=value;
-    document.querySelectorAll<HTMLInputElement>('.read-ack input').forEach(input=>{input.disabled=value||!fresh();});refreshReply();
+    document.querySelectorAll<HTMLInputElement>('.read-ack input, input[name^="decision-"]').forEach(input=>{input.disabled=value||!fresh();});
+    document.querySelectorAll<HTMLButtonElement>('[id^="clear-decision-"]').forEach(btn=>{btn.disabled=value||!fresh();});
+    if(value)document.querySelectorAll<HTMLButtonElement>('[id^="record-decision-"]').forEach(btn=>{btn.disabled=true;});
+    refreshReply();
   };
   const recordDecision=(conflictId:string,selectedDiagnosticId?:string)=>{
     if(!engine||busy||!session||!fresh())return;
+    const currentActive=activeDecisionForConflict(session.analysis,decisionHistory,conflictId);
+    if(selectedDiagnosticId!==undefined&&currentActive?.selectedDiagnosticId===selectedDiagnosticId)return;
+    if(selectedDiagnosticId===undefined&&!currentActive)return;
     try{
       const next=reviewDecision(session.baseAnalysis,decisionHistory,{conflictId,selectedDiagnosticId});
       const latest=next.history[next.history.length-1];
