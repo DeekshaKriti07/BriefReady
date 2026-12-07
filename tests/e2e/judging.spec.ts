@@ -17,3 +17,13 @@ test('J3 judging axe across blocked, edited, expanded questions and patch',async
  const scan=async()=>{const r=await page.evaluate(async()=>{const w=window as typeof window&{axe:typeof axe};return w.axe.run();});expect(r.violations).toEqual([]);};
  await scan();await page.locator('#tab-brief').click();await page.locator('#brief-text').fill('Manual note');await scan();await page.locator('#tab-questions').click();await page.getByRole('button',{name:'Show all 7 questions'}).click();await scan();await page.locator('#demo-reply').click();await page.locator('#reply-client').check();await page.locator('#reply-owner').check();await page.locator('#apply-reply').click();await expect(page.locator('.percent')).toHaveText('57%');await scan();
 });
+test('J4 conflict stays unresolved through worker, UI, questions, export and an independent reply',async({page})=>{
+ await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
+ const editor=page.locator('.cm-content');await editor.click();await page.keyboard.press('Control+A');await page.keyboard.type('website. 5 pages. 8 pages.');
+ await page.locator('#analyze').click();
+ await expect(page.locator('.conflict-card')).toHaveCount(1);
+ await expect(page.locator('.conflict-card .source-quote')).toHaveText(['“5 pages”','“8 pages”']);
+ await page.locator('#tab-questions').click();await expect(page.locator('#question-copy-text')).toHaveValue(/Which page count should apply/);
+ await page.locator('#client-reply').fill('Need by 20 Dec.');await page.locator('#reply-client').check();await page.locator('#apply-reply').click();
+ await page.locator('#tab-brief').click();await expect(page.locator('#brief-text')).toHaveValue(/Pages: To be confirmed/);await expect(page.locator('#brief-text')).toHaveValue(/Deadline: Need by 20 Dec/);
+});

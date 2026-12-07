@@ -46,6 +46,7 @@ export function buildJsonExport(r:Analysis,provenance?:ExtractionProvenance):Jso
   brief:validated.brief,
   diagnostics:validated.diagnostics,
   ignored:validated.ignored,
+  conflicts:validated.conflicts,
   questions:validated.questions,
   ...(sourceProvenance?{sourceProvenance}:{}),
  });

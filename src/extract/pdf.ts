@@ -10,6 +10,7 @@ import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { ExtractionResultSchema } from '../contract/schemas';
 import type { ExtractionResult, PdfPageSpan } from '../contract/schemas';
 import { MAX_INPUT } from '../worker-bridge/input';
+import { reconstructPdfPageLayout, type LetterSpacingFinding, type PdfTextItem } from './pdf-layout';
 import { assertExtractedTextWithinLimit, assertFileSizeWithinLimit, detectLineEndings } from './text';
 
 export const MAX_PDF_PAGES = 100;
@@ -31,14 +32,67 @@ export function configurePdfWorker(src = pdfWorkerSrc): string {
   return src;
 }
 
-function extractPageText(items: Array<{ str?: string; hasEOL?: boolean }>): string {
-  let out = '';
+function toPdfTextItems(items: ReadonlyArray<object>): PdfTextItem[] {
+  const out: PdfTextItem[] = [];
   for (const item of items) {
-    if (typeof item.str !== 'string') continue;
-    out += item.str;
-    if (item.hasEOL) out += '\n';
+    if ('str' in item && typeof item.str === 'string') {
+      const raw = item as {
+        str: string;
+        dir?: unknown;
+        width?: unknown;
+        height?: unknown;
+        transform?: unknown;
+        fontName?: unknown;
+        hasEOL?: unknown;
+      };
+      out.push({
+        str: raw.str,
+        dir: typeof raw.dir === 'string' ? raw.dir : 'ltr',
+        width: typeof raw.width === 'number' ? raw.width : 0,
+        height: typeof raw.height === 'number' ? raw.height : 0,
+        transform: Array.isArray(raw.transform) ? raw.transform.map(Number) : [12, 0, 0, 12, 0, 0],
+        fontName: typeof raw.fontName === 'string' ? raw.fontName : '',
+        hasEOL: raw.hasEOL === true,
+      });
+    }
   }
-  return out.replace(/[\r\n]+$/, '');
+  return out;
+}
+
+function formatLetterSpacingWarnings(findings: readonly LetterSpacingFinding[]): string[] {
+  const grouped = new Map<string, Array<{ pageNumber: number; lineNumber: number }>>();
+  const seenLocs = new Set<string>();
+
+  for (const f of findings) {
+    const pageNumber = f.pageNumber ?? 1;
+    const lineNumber = f.lineNumber;
+    const locKey = `${f.text}\0${pageNumber}\0${lineNumber}`;
+    if (seenLocs.has(locKey)) continue;
+    seenLocs.add(locKey);
+
+    let list = grouped.get(f.text);
+    if (!list) {
+      list = [];
+      grouped.set(f.text, list);
+    }
+    list.push({ pageNumber, lineNumber });
+  }
+
+  const out: string[] = [];
+  for (const [text, locs] of grouped) {
+    if (locs.length === 1) {
+      const only = locs[0]!;
+      out.push(
+        `Page ${only.pageNumber}, Line ${only.lineNumber}: Decorative letter spacing detected ("${text}"); original spacing was preserved.`,
+      );
+    } else {
+      const locSummary = locs.map(l => `Page ${l.pageNumber} Line ${l.lineNumber}`).join(', ');
+      out.push(
+        `Decorative letter spacing detected ("${text}") at ${locSummary}; original spacing was preserved.`,
+      );
+    }
+  }
+  return out;
 }
 
 function isKnownExtractionError(error: unknown): boolean {
@@ -94,12 +148,16 @@ export async function extractPdfBytes(filename: string, bytes: Uint8Array): Prom
     let hasPreviousTextPage = false;
     const pages: PdfPageSpan[] = [];
     const warnings: string[] = [];
+    const letterSpacingFindings: LetterSpacingFinding[] = [];
 
     for (let pageNum = 1; pageNum <= numPages; pageNum++) {
       const page = await doc.getPage(pageNum);
       try {
         const content = await page.getTextContent({ disableNormalization: false });
-        const pageText = extractPageText(content.items as Array<{ str?: string; hasEOL?: boolean }>);
+        const textItems = toPdfTextItems(content.items);
+        const reconstructed = reconstructPdfPageLayout(textItems, { pageNumber: pageNum });
+        letterSpacingFindings.push(...reconstructed.letterSpacingFindings);
+        const pageText = reconstructed.text;
         if (pageText.trim().length > 0) {
           if (hasPreviousTextPage) {
             combined += PAGE_SEPARATOR;
@@ -127,6 +185,8 @@ export async function extractPdfBytes(filename: string, bytes: Uint8Array): Prom
       combined,
       'Selected PDF file has no readable text (it may be scanned or image-only; OCR is not enabled). Nothing was loaded.',
     );
+
+    warnings.push(...formatLetterSpacingWarnings(letterSpacingFindings));
 
     const lineEndings = detectLineEndings(combined);
     if (lineEndings === 'crlf' || lineEndings === 'cr' || lineEndings === 'mixed') {

@@ -20,6 +20,7 @@ describe('M3 — user-supplied Example 2 (golden expectations unchanged)',()=>{
  it('changes readiness from 14% to 57%, +43 points, keeping exactly three blockers',()=>{
   const p=applyPatch(input);expect([p.beforeSettled,p.afterSettled,p.total,p.deltaPoints]).toEqual([1,4,7,43]);
   expect(p.analysis.percent).toBe(57);expect(p.gate).toBe('BLOCKED');expect(p.blockers).toEqual(['features','done','budget']);
+  expect(p.replyMapping.status).toBe('mapped');
  });
  it('explains each diagnostic and field change; validates output and V1–V3',()=>{
   const p=applyPatch(input);expect(PatchOutputSchema.safeParse(p).success).toBe(true);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import brokenPack from '../fixtures/broken-pack.json';
-import { DiagnosticSchema, SlotSchema, PackSchema, BriefSchema, QuestionSchema, PatchResultSchema } from '../../src/contract/schemas';
+import { AnalysisSchema, DiagnosticSchema, SlotSchema, PackSchema, BriefSchema, QuestionSchema, PatchResultSchema } from '../../src/contract/schemas';
+import { analyze } from '../../src/engine/analyze';
 
 const slot = { id: 'deliverable', label: 'Deliverable', weight: 3, advisory: false, requiresDeclaration: false };
 const diagnostic = { id: 'd1', ruleId: 'BR-101', slot: 'deliverable', status: 'ok', quote: { text: 'website', start: 15, end: 22 }, trace: ['phrase match'], dependencies: [] };
@@ -60,5 +61,13 @@ describe('M0 contracts', () => {
     expect(PatchResultSchema.safeParse(patch).success).toBe(true);
     expect(PatchResultSchema.safeParse({ ...patch, explanations: [] }).success).toBe(false);
     expect(PatchResultSchema.safeParse({ ...patch, gate: 'READY' }).success).toBe(false);
+  });
+  it('requires every analysis conflict blocker and evidence link to be explained', () => {
+    const valid = analyze('website. 5 pages. 8 pages.');
+    expect(AnalysisSchema.safeParse(valid).success).toBe(true);
+    expect(AnalysisSchema.safeParse({ ...valid, blockers: valid.blockers.filter(id => id !== 'conflict:pages') }).success).toBe(false);
+    const tampered = structuredClone(valid);
+    tampered.conflicts[0]!.evidence[0]!.diagnosticId = 'BR-303:missing:';
+    expect(AnalysisSchema.safeParse(tampered).success).toBe(false);
   });
 });
