@@ -20,6 +20,33 @@ export const ConflictSchema = z.strictObject({
   slot: Id,
   evidence: z.array(z.strictObject({ diagnosticId: Id, quote: QuoteSchema })).min(2),
 });
+export const DecisionRecordSchema = z.strictObject({
+  id: Id,
+  conflictId: Id,
+  slot: Id,
+  selectedDiagnosticId: Id.optional(),
+  quote: QuoteSchema.optional(),
+  revision: z.number().int().positive(),
+  previousId: Id.optional(),
+  status: z.enum(['selected', 'cleared']),
+  reviewedByUser: z.literal(true),
+}).superRefine((record, ctx) => {
+  if (record.status === 'selected') {
+    if (!record.selectedDiagnosticId) {
+      ctx.addIssue({ code: 'custom', path: ['selectedDiagnosticId'], message: 'Selected decision must reference a diagnostic ID' });
+    }
+    if (!record.quote) {
+      ctx.addIssue({ code: 'custom', path: ['quote'], message: 'Selected decision must include the exact quote' });
+    }
+  } else {
+    if (record.selectedDiagnosticId !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['selectedDiagnosticId'], message: 'Cleared decision must not reference a diagnostic ID' });
+    }
+    if (record.quote !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['quote'], message: 'Cleared decision must not include a quote' });
+    }
+  }
+});
 export const SlotSchema = z.strictObject({
   id: Id, label: z.string().min(1), weight: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   advisory: z.boolean(), requiresDeclaration: z.boolean(), question: z.string().min(1).optional(),
@@ -76,16 +103,34 @@ export const AnalyzeOptionsSchema = z.strictObject({
   declaredContentOwner: z.boolean().optional(),
   referenceDate: z.iso.date().optional(),
 });
+function quotesEqual(a: z.infer<typeof QuoteSchema>, b: z.infer<typeof QuoteSchema>): boolean {
+  return a.start === b.start && a.end === b.end && a.text === b.text;
+}
+function isDecisionValidForConflict(
+  record: z.infer<typeof DecisionRecordSchema>,
+  conflict: z.infer<typeof ConflictSchema>,
+  source: string,
+): boolean {
+  if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote || record.slot !== conflict.slot) {
+    return false;
+  }
+  if (source.slice(record.quote.start, record.quote.end) !== record.quote.text) {
+    return false;
+  }
+  return conflict.evidence.some(
+    item => item.diagnosticId === record.selectedDiagnosticId && quotesEqual(item.quote, record.quote!),
+  );
+}
 function validateAnalysisInvariants(
   data: {
     source: string;
     diagnostics: z.infer<typeof DiagnosticSchema>[];
     ignored: z.infer<typeof QuoteSchema>[];
     conflicts?: z.infer<typeof ConflictSchema>[];
+    decisionHistory?: z.infer<typeof DecisionRecordSchema>[];
     brief: z.infer<typeof BriefSchema>;
     settled: number;
     total: number;
-    percent: number;
     gate: 'READY' | 'BLOCKED';
     blockers: string[];
   },
@@ -98,17 +143,38 @@ function validateAnalysisInvariants(
     ctx.addIssue({ code: 'custom', path: ['diagnostics'], message: 'Every quote must equal its exact source substring' });
   if (data.conflicts?.some(conflict => conflict.evidence.some(item => data.source.slice(item.quote.start, item.quote.end) !== item.quote.text)))
     ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Every conflict quote must equal its exact source substring' });
-  if (data.conflicts?.some(conflict => data.brief.fields.find(field => field.slot === conflict.slot)?.status !== 'unresolved'))
-    ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Conflicted fields must remain unresolved' });
+  const latestByConflict = new Map<string, z.infer<typeof DecisionRecordSchema>>();
+  for (const record of data.decisionHistory ?? []) {
+    const existing = latestByConflict.get(record.conflictId);
+    if (!existing || record.revision > existing.revision) {
+      latestByConflict.set(record.conflictId, record);
+    }
+  }
+  for (const [index, conflict] of (data.conflicts ?? []).entries()) {
+    const latest = latestByConflict.get(conflict.id);
+    const active = latest && isDecisionValidForConflict(latest, conflict, data.source) ? latest : undefined;
+    const field = data.brief.fields.find(f => f.slot === conflict.slot);
+    if (active) {
+      if (field?.status !== 'settled' || field.value !== active.quote!.text || field.evidenceIds.length !== 1 || field.evidenceIds[0] !== active.selectedDiagnosticId) {
+        ctx.addIssue({ code: 'custom', path: ['conflicts', index], message: 'Resolved conflict field must match its active reviewed decision' });
+      }
+      if (data.blockers.includes(conflict.id)) {
+        ctx.addIssue({ code: 'custom', path: ['conflicts', index, 'id'], message: 'Resolved conflict must not remain in blockers' });
+      }
+    } else {
+      if (field?.status !== 'unresolved') {
+        ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Conflicted fields must remain unresolved' });
+      }
+      if (!data.blockers.includes(conflict.id)) {
+        ctx.addIssue({ code: 'custom', path: ['conflicts', index, 'id'], message: 'Every conflict must block readiness' });
+      }
+    }
+  }
   const byId = new Map(data.diagnostics.map(diagnostic => [diagnostic.id, diagnostic]));
   const conflictIds = new Set((data.conflicts ?? []).map(conflict => conflict.id));
   for (const [index, blocker] of data.blockers.entries()) {
     if (blocker.startsWith('conflict:') && !conflictIds.has(blocker))
       ctx.addIssue({ code: 'custom', path: ['blockers', index], message: 'Conflict blocker must include its conflict explanation' });
-  }
-  for (const [index, conflict] of (data.conflicts ?? []).entries()) {
-    if (!data.blockers.includes(conflict.id))
-      ctx.addIssue({ code: 'custom', path: ['conflicts', index, 'id'], message: 'Every conflict must block readiness' });
   }
   for (const [conflictIndex, conflict] of (data.conflicts ?? []).entries()) {
     for (const [evidenceIndex, evidence] of conflict.evidence.entries()) {
@@ -117,7 +183,7 @@ function validateAnalysisInvariants(
         ctx.addIssue({ code: 'custom', path: ['conflicts', conflictIndex, 'evidence', evidenceIndex], message: 'Conflict evidence must match a diagnostic for the same slot' });
     }
   }
-  if (data.total !== data.brief.fields.length || data.settled !== data.brief.fields.filter(f => f.status === 'settled').length || data.percent !== Math.round(100 * data.settled / data.total))
+  if (data.total !== data.brief.fields.length || data.settled !== data.brief.fields.filter(f => f.status === 'settled').length)
     ctx.addIssue({ code: 'custom', path: settledPath, message: 'Readiness must reflect settled brief decisions' });
   if ((data.gate === 'READY') !== (data.blockers.length === 0))
     ctx.addIssue({ code: 'custom', path: gatePath, message: 'Gate must agree with blocker list' });
@@ -126,8 +192,9 @@ function validateAnalysisInvariants(
 export const AnalysisSchema = z.strictObject({
   source: SourceText, packId: z.enum(['website', 'general']), diagnostics: z.array(DiagnosticSchema),
   ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
-  settled: Count, total: z.number().int().positive(), percent: z.number().int().min(0).max(100),
+  settled: Count, total: z.number().int().positive(),
   blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
+  decisionHistory: z.array(DecisionRecordSchema).optional(),
 }).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
 
 export const ExtractionFormatSchema = z.enum(['txt', 'md', 'docx', 'pdf']);
@@ -244,12 +311,11 @@ export const PdfExportProvenanceSchema = z.strictObject({
 export const ReadinessSchema = z.strictObject({
   settled: Count,
   total: z.number().int().positive(),
-  percent: z.number().int().min(0).max(100),
   gate: z.enum(['READY', 'BLOCKED']),
 });
 
 export const JsonExportSchema = z.strictObject({
-  schemaVersion: z.literal('1.1.0'),
+  schemaVersion: z.literal('1.2.0'),
   packId: z.enum(['website', 'general']),
   source: SourceText,
   readiness: ReadinessSchema,
@@ -258,10 +324,25 @@ export const JsonExportSchema = z.strictObject({
   diagnostics: z.array(DiagnosticSchema),
   ignored: z.array(QuoteSchema),
   conflicts: z.array(ConflictSchema),
+  decisionHistory: z.array(DecisionRecordSchema).default([]),
   questions: z.array(QuestionSchema),
   sourceProvenance: PdfExportProvenanceSchema.optional(),
 }).superRefine((data, ctx) => {
   validateAnalysisInvariants({ ...data, ...data.readiness }, ctx, ['readiness', 'settled'], ['readiness', 'gate']);
+  const conflictById = new Map(data.conflicts.map(conflict => [conflict.id, conflict]));
+  let lastRevision = 0;
+  for (const [index, record] of data.decisionHistory.entries()) {
+    if (record.revision <= lastRevision) {
+      ctx.addIssue({ code: 'custom', path: ['decisionHistory', index, 'revision'], message: 'Decision history revisions must be monotonically increasing' });
+    }
+    lastRevision = record.revision;
+    if (record.status === 'selected') {
+      const conflict = conflictById.get(record.conflictId);
+      if (!conflict || !isDecisionValidForConflict(record, conflict, data.source)) {
+        ctx.addIssue({ code: 'custom', path: ['decisionHistory', index], message: 'Selected decision record must match conflict evidence and exact source quote' });
+      }
+    }
+  }
   const byId = new Map(data.diagnostics.map(d => [d.id, d]));
   for (const [index, field] of data.brief.fields.entries()) {
     if (field.status !== 'settled') continue;
@@ -373,7 +454,7 @@ export const ReplyMappingSchema = z.discriminatedUnion('status', [
 export const PatchResultSchema = z.strictObject({
   source: z.string().max(20000), brief: BriefSchema, added: z.array(Id), removed: z.array(Id), changed: z.array(Id),
   explanations: z.array(z.strictObject({ diagnosticId: Id, reason: z.string().min(1) })),
-  beforeSettled: Count, afterSettled: Count, total: z.number().int().positive(), deltaPoints: z.number().int(),
+  beforeSettled: Count, afterSettled: Count, total: z.number().int().positive(),
   gate: z.enum(['READY', 'BLOCKED']), blockers: z.array(Id),
 }).superRefine((p, ctx) => {
   const explained = new Set(p.explanations.map(e => e.diagnosticId));
@@ -383,8 +464,6 @@ export const PatchResultSchema = z.strictObject({
     ctx.addIssue({ code: 'custom', path: ['gate'], message: 'Gate must agree with blocker list' });
   if (p.beforeSettled > p.total || p.afterSettled > p.total)
     ctx.addIssue({ code: 'custom', path: ['total'], message: 'Settled counts cannot exceed total' });
-  const delta = Math.round(100 * p.afterSettled / p.total) - Math.round(100 * p.beforeSettled / p.total);
-  if (p.deltaPoints !== delta) ctx.addIssue({ code: 'custom', path: ['deltaPoints'], message: 'Delta must equal difference of rounded readiness percentages' });
 });
 export const PatchOutputSchema = PatchResultSchema.safeExtend({
   analysis: AnalysisSchema, options: AnalyzeOptionsSchema, fieldChanges: z.array(FieldChangeSchema), replyMapping: ReplyMappingSchema,
@@ -457,6 +536,7 @@ export type ReplyMapping = z.infer<typeof ReplyMappingSchema>;
 
 export type Diagnostic = z.infer<typeof DiagnosticSchema>;
 export type Conflict = z.infer<typeof ConflictSchema>;
+export type DecisionRecord = z.infer<typeof DecisionRecordSchema>;
 export type Slot = z.infer<typeof SlotSchema>;
 export type Pack = z.infer<typeof PackSchema>;
 export type Brief = z.infer<typeof BriefSchema>;

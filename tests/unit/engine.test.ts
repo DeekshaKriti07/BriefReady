@@ -14,9 +14,10 @@ describe('M1 floor golden — user supplied Example 1', () => {
       ['BR-302','error',undefined], ['BR-303','error',undefined], ['BR-304','error',undefined], ['BR-305','error',undefined], ['BR-306','error',undefined], ['BR-307','error',undefined],
     ]);
   });
-  it('reports one of seven settled, 14%, six blockers and BLOCKED', () => {
+  it('reports one of seven settled, six blockers and BLOCKED without a pseudo-precise percentage', () => {
     const r=analyze(golden);
-    expect([r.settled,r.total,r.percent,r.gate,r.blockers.length]).toEqual([1,7,14,'BLOCKED',6]);
+    expect([r.settled,r.total,r.gate,r.blockers.length]).toEqual([1,7,'BLOCKED',6]);
+    expect(r).not.toHaveProperty('percent');
   });
   it('reproduces the golden priorities without changed expectations', () => {
     const r=analyze(golden);
@@ -66,6 +67,13 @@ describe('M1 engine mechanisms — synthetic unit inputs, not corpus', () => {
     expect(PackSchema.safeParse(loadPack('website')).success).toBe(true);
     expect(PackSchema.safeParse(loadPack('general')).success).toBe(true);
     expect(loadPack('general').slots.filter(s=>!s.advisory)).toHaveLength(7);
+  });
+  it('selects a pack internally while preserving an explicit integration override',()=>{
+    expect(analyze('Build a website').packId).toBe('website');
+    const general=analyze('Prepare a mobile app brief');
+    expect(general.packId).toBe('general');
+    expect(general.brief.fields.filter(field=>field.status==='settled').map(field=>field.value)).not.toContain('website');
+    expect(analyze('Build a website',{pack:'general'}).packId).toBe('general');
   });
   it('retains UTF-16 offsets and segments at required boundaries', () => {
     expect(tokenize('😀 website').map(t=>[t.text,t.start,t.end])).toContainEqual(['website',3,10]);

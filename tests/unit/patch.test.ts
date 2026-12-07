@@ -17,9 +17,9 @@ describe('M3 — user-supplied Example 2 (golden expectations unchanged)',()=>{
   expect(r.diagnostics.find(d=>d.ruleId==='BR-302')?.quote).toEqual({text:'Need by 20 Dec',start:78,end:92});
   expect(r.diagnostics.find(d=>d.ruleId==='BR-305')?.quote).toEqual({text:"I'll send text and photos",start:94,end:119});
  });
- it('changes readiness from 14% to 57%, +43 points, keeping exactly three blockers',()=>{
-  const p=applyPatch(input);expect([p.beforeSettled,p.afterSettled,p.total,p.deltaPoints]).toEqual([1,4,7,43]);
-  expect(p.analysis.percent).toBe(57);expect(p.gate).toBe('BLOCKED');expect(p.blockers).toEqual(['features','done','budget']);
+ it('changes the settled count from one to four while keeping exactly three blockers',()=>{
+  const p=applyPatch(input);expect([p.beforeSettled,p.afterSettled,p.total]).toEqual([1,4,7]);
+  expect(p).not.toHaveProperty('deltaPoints');expect(p.analysis).not.toHaveProperty('percent');expect(p.gate).toBe('BLOCKED');expect(p.blockers).toEqual(['features','done','budget']);
   expect(p.replyMapping.status).toBe('mapped');
  });
  it('explains each diagnostic and field change; validates output and V1–V3',()=>{
@@ -54,10 +54,10 @@ describe('M3 patch boundaries and review controls — synthetic mechanism tests,
  it('keeps BR-000 blocking until each exact current diagnostic is read by you',()=>{
   const text="website\n5 pages\nfeatures: shop + blog\nI'll send text\nNeed by 20 Dec\ndone when accepted\n100 rupees\nquux";
   const before=reviewRequest({source:text,options:{declaredContentOwner:true}});
-  expect(before.percent).toBe(100);expect(before.gate).toBe('BLOCKED');
+  expect(before.settled).toBe(before.total);expect(before.gate).toBe('BLOCKED');
   const residue=before.diagnostics.find(d=>d.ruleId==='BR-000');if(!residue)throw new Error('Missing residue');
   const after=reviewRequest({source:text,options:{declaredContentOwner:true},readByYouIds:[residue.id]});
-  expect(after.gate).toBe('READY');expect(after.blockers).toEqual([]);expect(after.brief).toEqual(before.brief);expect(after.percent).toBe(100);
+  expect(after.gate).toBe('READY');expect(after.blockers).toEqual([]);expect(after.brief).toEqual(before.brief);expect(after.settled).toBe(after.total);
   expect(after.diagnostics.find(d=>d.id===residue.id)?.readByYou).toBe(true);
   expect(reviewRequest({source:text,options:{declaredContentOwner:true},readByYouIds:[]}).gate).toBe('BLOCKED');
  });

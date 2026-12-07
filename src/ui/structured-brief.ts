@@ -1,6 +1,8 @@
-import type {Analysis,ExtractionProvenance} from '../contract/schemas';
+import type {Analysis,DecisionRecord,ExtractionProvenance} from '../contract/schemas';
 import {findPdfPagesForSpan} from '../contract/schemas';
+import type {SessionRevision} from '../history/session-history';
 import {get,node} from './dom';
+import {formatReviewedMarkdown,formatReviewedText,type ReviewedDraftSnapshot} from './exports';
 import {draftFields,draftFieldText,slotLabels,verifiedFieldEvidence,type DraftField} from './workspace-model';
 interface ChecklistItem {value:string;original:string;ids:string[];edited:boolean;checked:boolean}
 interface Draft {source:string;fields:DraftField[];items:ChecklistItem[];freeform?:string}
@@ -12,7 +14,18 @@ export function sourceChip(analysis:Analysis,id:string,select:(start:number,end:
  const title=`${manual?'Original source':'Source'} [${q.start}, ${q.end})${pages.length?' · PDF p. '+pages.join(', '):''}`;
  const chip=node('button','provenance-chip',`${title}: ${q.text}`);chip.type='button';chip.setAttribute('aria-label',`${title}: ${q.text}${manual?'; does not verify your edits':''}`);chip.addEventListener('click',()=>select(q.start,q.end));return chip;
 }
-export function renderStructuredBrief(host:HTMLElement,analysis:Analysis,select:(start:number,end:number)=>void,preserve:boolean,provenance:ExtractionProvenance|undefined,onCopy:(text:HTMLTextAreaElement,feedback:HTMLElement)=>void,onJson:(feedback:HTMLElement)=>void):void{
+export function renderStructuredBrief(
+ host:HTMLElement,
+ analysis:Analysis,
+ select:(start:number,end:number)=>void,
+ preserve:boolean,
+ provenance:ExtractionProvenance|undefined,
+ onCopy:(content:string,fallback:HTMLTextAreaElement,feedback:HTMLElement)=>void,
+ onDownload:(filename:string,mimeType:string,content:string,feedback:HTMLElement,message:string)=>void,
+ onJson:(feedback:HTMLElement)=>void,
+ decisionHistory:readonly DecisionRecord[]=[],
+ revisions:readonly SessionRevision[]=[],
+):void{
  if(!preserve||!cached||cached.source!==analysis.source)cached={source:analysis.source,fields:draftFields(analysis),items:analysis.brief.checklist.map(c=>({value:c.text,original:c.text,ids:[...c.evidenceIds],edited:false,checked:false}))};
  const draft=cached,controls:(HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement)[]=[];
  const heading=node('div','panel-heading');heading.append(node('h3','','Your source-bound draft'));host.append(heading,node('p','brief-note','Unresolved fields are not facts. Edits and checklist ticks are yours: they never settle engine decisions or change readiness. Source chips verify the original wording only.'));
@@ -51,7 +64,18 @@ export function renderStructuredBrief(host:HTMLElement,analysis:Analysis,select:
  const label=node('label','brief-label','DRAFT TEXT · includes your manual edits');label.htmlFor=raw.id;
  raw.addEventListener('input',()=>{draft.freeform=raw.value;update();});
  const reset=node('button','secondary-button','Replace free-form edits with structured draft');reset.type='button';reset.addEventListener('click',()=>{draft.freeform=undefined;update();fields.querySelector<HTMLTextAreaElement>('textarea')?.focus();});
- const actions=node('div','question-copy-actions');const copy=node('button','','Copy draft');copy.type='button';copy.addEventListener('click',()=>onCopy(raw,feedback));const json=node('button','secondary-button','Download verified JSON');json.id='download-json';json.type='button';json.addEventListener('click',()=>onJson(feedback));
- const print=node('button','secondary-button','Print brief');print.type='button';print.addEventListener('click',()=>window.print());actions.append(copy,json,print);
- advanced.append(label,raw,reset);host.append(editTag,actions,feedback,advanced,node('p','brief-note','Verified JSON exports engine evidence, not manual draft edits. Copy draft includes your edits. This preview does not save drafts after a reload.'));update();
+ const snapshot=():ReviewedDraftSnapshot=>({
+  fields:draft.fields.map(f=>({slot:f.slot,value:f.value,edited:f.edited})),
+  items:draft.items.map(i=>({value:i.value,edited:i.edited,checked:i.checked})),
+  ...(draft.freeform!==undefined?{freeform:draft.freeform}:{}),
+ });
+ const actions=node('div','question-copy-actions');
+ const copyMd=node('button','','Copy Markdown');copyMd.id='copy-markdown';copyMd.type='button';copyMd.addEventListener('click',()=>onCopy(formatReviewedMarkdown(analysis,snapshot(),decisionHistory,revisions),raw,feedback));
+ const dlMd=node('button','secondary-button','Download .md');dlMd.id='download-markdown';dlMd.type='button';dlMd.addEventListener('click',()=>onDownload('briefready-brief.md','text/markdown;charset=utf-8',formatReviewedMarkdown(analysis,snapshot(),decisionHistory,revisions),feedback,'Downloaded briefready-brief.md.'));
+ const copyTxt=node('button','secondary-button','Copy plain text');copyTxt.id='copy-text';copyTxt.type='button';copyTxt.addEventListener('click',()=>onCopy(formatReviewedText(analysis,snapshot(),decisionHistory,revisions),raw,feedback));
+ const dlTxt=node('button','secondary-button','Download .txt');dlTxt.id='download-text';dlTxt.type='button';dlTxt.addEventListener('click',()=>onDownload('briefready-brief.txt','text/plain;charset=utf-8',formatReviewedText(analysis,snapshot(),decisionHistory,revisions),feedback,'Downloaded briefready-brief.txt.'));
+ const json=node('button','secondary-button','Download verified JSON');json.id='download-json';json.type='button';json.addEventListener('click',()=>onJson(feedback));
+ const print=node('button','secondary-button','Print');print.id='print-brief';print.type='button';print.addEventListener('click',()=>window.print());
+ actions.append(copyMd,dlMd,copyTxt,dlTxt,json,print);
+ advanced.append(label,raw,reset);host.append(editTag,actions,feedback,advanced,node('p','brief-note','Verified JSON exports engine evidence and conflict decision history, not manual draft edits. Markdown and plain-text exports include your labelled edits. Nothing is saved after a reload.'));update();
 }

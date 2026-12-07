@@ -10,6 +10,7 @@ import { validateInput } from '../worker-bridge/input';
 import { guard, matchRules, resolveConflicts } from './match';
 import { segment, sequenceAt, tokenize, words } from './text';
 import type { Span, Token } from './text';
+import {selectPackId} from './select-pack';
 
 export type { Analysis, AnalyzeOptions } from '../contract/schemas';
 const packs={website:PackSchema.parse(website),general:PackSchema.parse(general)};
@@ -20,7 +21,7 @@ function fallbackRule(pack:Pack,slot:string){return pack.rules.find(r=>r.slot===
 
 export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   validateInput(source);
-  const pack=loadPack(options.pack??'website');
+  const pack=loadPack(options.pack??selectPackId(source));
   const diagnostics:Diagnostic[]=[];const ignored:Span[]=[];
   for(const clause of segment(source)){
     const tokens=tokenize(clause.text,clause.start);const covered=new Set<number>();
@@ -74,5 +75,5 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   const settled=brief.fields.filter(f=>f.status==='settled').length;const total=brief.fields.length;
   const conflictedSlots=new Set(conflicts.map(conflict=>conflict.slot));
   const blockers=[...brief.fields.filter(f=>f.status==='unresolved'&&!conflictedSlots.has(f.slot)).map(f=>f.slot),...conflicts.map(conflict=>conflict.id),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
-  return {source,packId:pack.id,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief,conflicts),settled,total,percent:Math.round(100*settled/total),blockers,gate:blockers.length?'BLOCKED':'READY'};
+  return {source,packId:pack.id,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief,conflicts),settled,total,blockers,gate:blockers.length?'BLOCKED':'READY'};
 }

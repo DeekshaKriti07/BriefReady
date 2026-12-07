@@ -1,9 +1,10 @@
 import {renderStructuredBrief} from './structured-brief';
-import {renderLedger,renderScopeChanges,renderReplyMapping,type ChangeView} from './intelligence-panels';
+import {renderLedger,renderScopeChanges,renderReplyMapping} from './intelligence-panels';
+import type {SessionRevision} from '../history/session-history';
 import {matchesFilter,type ReviewFilter} from './workspace-model';
 import type { Analysis } from '../engine/analyze';
 import { findPdfPagesForSpan } from '../contract/schemas';
-import type { Diagnostic, ExtractionProvenance, PatchOutput, PdfPageSpan } from '../contract/schemas';
+import type { DecisionRecord, Diagnostic, ExtractionProvenance, PatchOutput, PdfPageSpan } from '../contract/schemas';
 import { detail, get, node } from './dom';
 import {formatAnalysisJson,formatQuestions} from './exports';
 import {verifiedDiagnostics} from '../engine/verify';
@@ -41,15 +42,14 @@ export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,en
 function renderReadiness(r:Analysis):void{
   const host=get('#readiness');host.replaceChildren();
   const banner=node('div',`readiness-banner ${r.gate==='READY'?'ready':'blocked'}`);
-  const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate));
-  const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} decisions settled`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
-  const meter=node('div','readiness-meter');meter.append(node('strong','percent',`${r.percent}%`),node('span','','equal-weight orientation only'));
+  const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate==='READY'?'READY FOR REVIEW':'BLOCKED'));
+  const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} required decisions have verified evidence`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
+  const meter=node('div','readiness-meter');meter.append(node('strong','settled-count',`${r.settled}/${r.total}`),node('span','','decisions settled'));
   banner.append(gate,summary,meter);host.append(banner);
   const decisions=node('div','decision-strip');
   for(const field of r.brief.fields){const settled=field.status==='settled';decisions.append(node('span',settled?'decision settled':'decision unresolved',`${settled?'✓':'○'} ${labels[field.slot]??field.slot}`));}
-  host.append(decisions,node('p','gate-note','The blocker list decides the gate—not the percentage. READY does not mean feasible, estimated, approved or complete.'));
+  host.append(decisions,node('p','gate-note','Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off. The blocker list decides the gate.'));
   if(r.blockers.length)host.append(detail(`View ${r.blockers.length} blockers`,r.blockers.map(id=>{const d=r.diagnostics.find(d=>d.id===id);return labels[id]??(d?.quote?`Human read needed: “${d.quote.text}” [${d.quote.start}, ${d.quote.end})`:id);})));
-
 }
 
 export function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,provenance?:ExtractionProvenance):void{
@@ -78,26 +78,51 @@ export function renderReview(r:Analysis,select:(start:number,end:number)=>void,o
   const prior=host.dataset.reviewFilter;apply(options.some(([key])=>key===prior)?prior as ReviewFilter:'all');
 }
 
-async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement):Promise<void>{
-  try{await navigator.clipboard.writeText(textarea.value);feedback.textContent='Copied to clipboard.';}
-  catch{textarea.focus();textarea.select();feedback.textContent='Copy permission unavailable. Text selected; press Ctrl+C or Command+C.';}
+async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement,text=textarea.value):Promise<void>{
+  try{await navigator.clipboard.writeText(text);feedback.textContent='Copied to clipboard.';}
+  catch{textarea.value=text;textarea.focus();textarea.select();feedback.textContent='Copy permission unavailable. Text selected; press Ctrl+C or Command+C.';}
 }
-function downloadJson(r:Analysis,feedback:HTMLElement,provenance?:ExtractionProvenance):void{
+function downloadFile(filename:string,mimeType:string,content:string,feedback:HTMLElement,successMessage:string):void{
   try{
-    const json=formatAnalysisJson(r,provenance);
-    const blob=new Blob([json],{type:'application/json'});
+    const blob=new Blob([content],{type:mimeType});
     const url=URL.createObjectURL(blob);
-    const anchor=node('a');anchor.href=url;anchor.download='briefready-analysis.json';anchor.hidden=true;
+    const anchor=node('a');anchor.href=url;anchor.download=filename;anchor.hidden=true;
     document.body.append(anchor);anchor.click();anchor.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-    feedback.textContent='Downloaded briefready-analysis.json (verified analysis only).';
+    feedback.textContent=successMessage;
+  }catch{
+    feedback.textContent=`Could not export ${filename}.`;
+  }
+}
+function downloadJson(r:Analysis,feedback:HTMLElement,provenance?:ExtractionProvenance,decisionHistory:readonly DecisionRecord[]=[]):void{
+  try{
+    const json=formatAnalysisJson(r,provenance,decisionHistory);
+    downloadFile('briefready-analysis.json','application/json',json,feedback,'Downloaded briefready-analysis.json (verified analysis only).');
   }catch{
     feedback.textContent='Could not export analysis JSON.';
   }
 }
-function renderBrief(r:Analysis,select:(start:number,end:number)=>void,preserve:boolean,provenance?:ExtractionProvenance):void{
+function renderBrief(
+  r:Analysis,
+  select:(start:number,end:number)=>void,
+  preserve:boolean,
+  provenance?:ExtractionProvenance,
+  decisionHistory:readonly DecisionRecord[]=[],
+  revisions:readonly SessionRevision[]=[],
+):void{
  const host=get('#panel-brief');host.replaceChildren();
- renderStructuredBrief(host,r,select,preserve,provenance,(text,feedback)=>{void copy(text,feedback);},feedback=>downloadJson(r,feedback,provenance));
+ renderStructuredBrief(
+  host,
+  r,
+  select,
+  preserve,
+  provenance,
+  (content,fallback,feedback)=>{void copy(fallback,feedback,content);},
+  (filename,mimeType,content,feedback,message)=>downloadFile(filename,mimeType,content,feedback,message),
+  feedback=>downloadJson(r,feedback,provenance,decisionHistory),
+  decisionHistory,
+  revisions,
+ );
 }
 function renderQuestions(r:Analysis):void{
   const host=get('#panel-questions');host.replaceChildren();
@@ -113,23 +138,36 @@ function renderQuestions(r:Analysis):void{
   if(r.questions.length){const area=node('div','question-export');const label=node('label','field-label','TOP FIVE · COPYABLE QUESTIONS');label.htmlFor='question-copy-text';const text=node('textarea');text.id='question-copy-text';text.readOnly=true;text.value=formatQuestions(r,'chat');text.rows=7;const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');const actions=node('div','question-copy-actions');for(const [format,title] of [['chat','Copy as chat'],['markdown','Copy Markdown'],['text','Copy plain text']] as const){const button=node('button','secondary-button',title);button.type='button';button.id=`copy-questions-${format}`;button.addEventListener('click',()=>{text.value=formatQuestions(r,format);void copy(text,feedback);});actions.append(button);}area.append(label,text,actions,feedback);host.append(area);}
   if(!r.questions.length)host.append(node('p','brief-note','No unanswered configured decision questions. Check any human-read blockers separately.'));
 }
-export function renderResults(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,preserveDraft=false,provenance?:ExtractionProvenance,changeView?:ChangeView):void{
+export function renderResults(
+  r:Analysis,
+  select:(start:number,end:number)=>void,
+  onRead?:(id:string,read:boolean)=>void,
+  preserveDraft=false,
+  provenance?:ExtractionProvenance,
+  history:readonly SessionRevision[]=[],
+  transitionIndex=0,
+  onSelectTransition:(index:number)=>void=()=>{},
+  decisionHistory:readonly DecisionRecord[]=[],
+  onDecision?:(conflictId:string,selectedDiagnosticId?:string)=>void,
+):void{
   get('#results').hidden=false;get('#stale-note').hidden=true;
   get('#review-count').textContent=String(r.diagnostics.length);get('#question-count').textContent=String(r.questions.length);
-  renderReadiness(r);renderReview(r,select,onRead,provenance);renderBrief(r,select,preserveDraft,provenance);renderQuestions(r);
-  const ledger=document.querySelector<HTMLElement>('#panel-ledger');if(ledger)renderLedger(ledger,r,select,provenance);
-  const changes=document.querySelector<HTMLElement>('#panel-changes');if(changes)renderScopeChanges(changes,changeView,select);
-  const mapping=document.querySelector<HTMLElement>('#reply-mapping');if(mapping)renderReplyMapping(mapping,changeView,select);
+  renderReadiness(r);renderReview(r,select,onRead,provenance);renderBrief(r,select,preserveDraft,provenance,decisionHistory,history);renderQuestions(r);
+  const ledger=document.querySelector<HTMLElement>('#panel-ledger');if(ledger)renderLedger(ledger,r,select,provenance,decisionHistory,onDecision);
+  const changes=document.querySelector<HTMLElement>('#panel-changes');if(changes)renderScopeChanges(changes,history,transitionIndex,onSelectTransition,select,decisionHistory);
+  const latestReply=[...history].reverse().find(rev=>rev.kind==='reply'&&rev.patch);
+  const latestIdx=latestReply?history.indexOf(latestReply):-1;
+  const mapping=document.querySelector<HTMLElement>('#reply-mapping');if(mapping)renderReplyMapping(mapping,latestIdx>0?history[latestIdx-1]?.analysis:undefined,latestReply?.patch,select);
   const ignored=get('#ignored');ignored.replaceChildren();
   const details=detail(`Ignored · ${r.ignored.length} spans`,r.ignored.length?r.ignored.map(s=>`“${s.text}” [${s.start}, ${s.end}) — greeting or politeness`):['No greetings or politeness spans were ignored. Grammatical filler tokens are excluded from residue, not treated as client evidence.']);ignored.append(details);
 }
 
 export function renderPatchSummary(p:PatchOutput):void{
   const host=get('#patch-summary');host.replaceChildren();host.hidden=false;
-  const before=Math.round(100*p.beforeSettled/p.total),after=p.analysis.percent;
+  const before=p.beforeSettled,after=p.afterSettled;
   const top=node('div','patch-summary-top');
-  const title=node('div');title.append(node('span','eyebrow','REPLY APPLIED'),node('h3','',`${before}% → ${after}%`));
-  top.append(title,node('span','delta-badge',`${p.deltaPoints>=0?'+':''}${p.deltaPoints} points`));host.append(top);
+  const title=node('div');title.append(node('span','eyebrow','REPLY APPLIED'),node('h3','',`${before} → ${after} of ${p.total} settled`));
+  top.append(title,node('span','delta-badge',p.gate==='READY'?'READY FOR REVIEW':'BLOCKED'));host.append(top);
   host.append(node('p','',`${p.beforeSettled} → ${p.afterSettled} of ${p.total} decisions settled. Original source preserved; combined source: ${p.source.length.toLocaleString('en-US')} characters.`));
   const fields=node('div','patch-fields');
   for(const change of p.fieldChanges){const row=node('div','patch-field');row.append(node('strong','',labels[change.slot]??change.slot),node('span','',`${change.before.value} → ${change.after.value}`));fields.append(row);}

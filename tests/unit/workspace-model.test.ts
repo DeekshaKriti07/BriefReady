@@ -1,5 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {analyze} from '../../src/engine/analyze';
+import {activeDecisionForConflict,reviewDecision} from '../../src/decisions/review';
+import {appendDecision,appendReply,startHistory} from '../../src/history/session-history';
 import {applyPatch} from '../../src/patch/apply';
 import {matchesFilter,draftFields,draftFieldText,verifiedFieldEvidence,conflictFeed,replyFeed} from '../../src/ui/workspace-model';
 import {mayUseEvidence,type InboxEntry} from '../../src/ui/evidence-inbox';
@@ -18,4 +20,17 @@ describe('UI boundary rules (not engine intelligence)',()=>{
  it('accepts an exact verified mapping fixture; does not manufacture one',()=>{const before=a(),p=applyPatch({source,reply:'5 pages.',options:{pack:'website'},replyAuthor:'client'});const d=p.analysis.diagnostics.find(d=>d.slot==='pages'&&d.status==='ok')!,q=before.questions.find(q=>q.slot==='pages')!;const mapping={status:'mapped',mappings:[{slot:'pages',questionRuleId:q.ruleId,diagnosticIds:[d.id]}]};expect(replyFeed({...p,replyMapping:mapping} as typeof p,before).state).toBe('available');expect(replyFeed({...p,replyMapping:{...mapping,mappings:[{...mapping.mappings[0],slot:'budget'}]}} as typeof p,before).state).toBe('invalid');});
  it.each(['ambiguous','unmapped'] as const)('preserves explicit %s mapping without settling a question',status=>{const before=a(),p=applyPatch({source,reply:'5 pages.',options:{pack:'website'},replyAuthor:'client'}),id=p.analysis.diagnostics.find(d=>d.slot==='pages'&&d.quote)!.id;const m=status==='ambiguous'?{status,candidateSlots:['pages','features'],diagnosticIds:[id]}:{status,diagnosticIds:[id]};expect(replyFeed({...p,replyMapping:m} as typeof p,before).mapping?.status).toBe(status);});
  it('requires reviewed, nonempty, bounded extraction before import, including OCR',()=>{const extraction={trust:'ocr-unverified'} as ExtractionResult;const entry:InboxEntry={id:'1',filename:'scan.pdf',size:12,text:'Website',reviewed:false,used:false,extraction};expect(mayUseEvidence(entry)).toBe(false);entry.reviewed=true;expect(mayUseEvidence(entry)).toBe(true);entry.text=' ';expect(mayUseEvidence(entry)).toBe(false);entry.text='x'.repeat(20001);expect(mayUseEvidence(entry)).toBe(false);entry.text='website';entry.error='failure';expect(mayUseEvidence(entry)).toBe(false);});
+ it('rejects stale decision after source change and rejects duplicate reply revisions',()=>{
+  const base=analyze('website. 5 pages. 8 pages.',{pack:'website'});
+  const history=startHistory(base);
+  const conflict=base.conflicts[0]!;
+  const decided=reviewDecision(base,[],{conflictId:conflict.id,selectedDiagnosticId:conflict.evidence[0]!.diagnosticId});
+  const afterDecision=appendDecision(history,decided.analysis,decided.history[0]!.id);
+  const edited=analyze('website. 6 pages. 8 pages.',{pack:'website'});
+  expect(activeDecisionForConflict(edited,decided.history,conflict.id)).toBeUndefined();
+  expect(()=>appendDecision(afterDecision,edited,decided.history[0]!.id)).toThrow(/Stale decision/);
+  const patch=applyPatch({source:decided.analysis.source,reply:'Need by 20 Dec.',replyAuthor:'client'});
+  const afterReply=appendReply(afterDecision,patch);
+  expect(()=>appendReply(afterReply,patch)).toThrow(/Duplicate revision|Stale patch/);
+ });
 });

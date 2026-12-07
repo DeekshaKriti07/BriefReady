@@ -57,14 +57,16 @@ describe('M0 contracts', () => {
     expect(QuestionSchema.safeParse({ ...q, priority: 32 }).success).toBe(false);
   });
   it('requires patch change explanations', () => {
-    const patch = { source: 'website', brief, added: ['d1'], removed: [], changed: [], explanations: [{ diagnosticId: 'd1', reason: 'Added source evidence' }], beforeSettled: 0, afterSettled: 1, total: 7, deltaPoints: 14, gate: 'BLOCKED', blockers: ['pages'] };
+    const patch = { source: 'website', brief, added: ['d1'], removed: [], changed: [], explanations: [{ diagnosticId: 'd1', reason: 'Added source evidence' }], beforeSettled: 0, afterSettled: 1, total: 7, gate: 'BLOCKED', blockers: ['pages'] };
     expect(PatchResultSchema.safeParse(patch).success).toBe(true);
+    expect(PatchResultSchema.safeParse({ ...patch, deltaPoints: 14 }).success).toBe(false);
     expect(PatchResultSchema.safeParse({ ...patch, explanations: [] }).success).toBe(false);
     expect(PatchResultSchema.safeParse({ ...patch, gate: 'READY' }).success).toBe(false);
   });
   it('requires every analysis conflict blocker and evidence link to be explained', () => {
     const valid = analyze('website. 5 pages. 8 pages.');
     expect(AnalysisSchema.safeParse(valid).success).toBe(true);
+    expect(AnalysisSchema.safeParse({ ...valid, percent: 14 }).success).toBe(false);
     expect(AnalysisSchema.safeParse({ ...valid, blockers: valid.blockers.filter(id => id !== 'conflict:pages') }).success).toBe(false);
     const tampered = structuredClone(valid);
     tampered.conflicts[0]!.evidence[0]!.diagnosticId = 'BR-303:missing:';

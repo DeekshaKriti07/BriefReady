@@ -9,12 +9,12 @@ const example1 = 'Build a modern website quickly';
 const example2Reply = "5 pages: home, about, services, contact, blog. Need by 20 Dec. I'll send text and photos.";
 
 describe('structured JSON export', () => {
-  it('exports validated analysis data with schemaVersion 1.1.0 and omits PDF metadata for non-PDF', () => {
+  it('exports validated analysis data with schemaVersion 1.2.0 and omits false metrics and PDF metadata for non-PDF', () => {
     const analysis = analyze(example1);
     const exported = buildJsonExport(analysis);
 
     expect(JsonExportSchema.safeParse(exported).success).toBe(true);
-    expect(exported.schemaVersion).toBe('1.1.0');
+    expect(exported.schemaVersion).toBe('1.2.0');
     expect(exported.packId).toBe('website');
     expect(exported.source).toBe(example1);
     expect(exported.sourceProvenance).toBeUndefined();
@@ -22,9 +22,9 @@ describe('structured JSON export', () => {
     expect(exported.readiness).toEqual({
       settled: analysis.settled,
       total: analysis.total,
-      percent: analysis.percent,
       gate: analysis.gate,
     });
+    expect(exported.readiness).not.toHaveProperty('percent');
     expect(exported.blockers).toEqual(analysis.blockers);
     expect(exported.brief).toEqual(analysis.brief);
     expect(exported.diagnostics).toEqual(analysis.diagnostics);
@@ -94,6 +94,16 @@ describe('structured JSON export', () => {
     expect(source.slice(deliverable.quote.start, deliverable.quote.end)).toBe('website');
   });
 
+  it('preserves exact UTF-16 offsets for emoji and RTL evidence without false metrics', () => {
+    const source = '😀 website\n5 pages\nمرحبا';
+    const exported = buildJsonExport(analyze(source));
+    const pageEvidence = exported.diagnostics.find(d => d.quote?.text === '5 pages')?.quote;
+    expect(pageEvidence).toEqual({ text: '5 pages', start: 11, end: 18 });
+    expect(source.slice(pageEvidence!.start, pageEvidence!.end)).toBe(pageEvidence!.text);
+    expect(exported.readiness).toEqual({ settled: exported.readiness.settled, total: 7, gate: 'BLOCKED' });
+    expect(JSON.stringify(exported)).not.toContain('percent');
+  });
+
   it('preserves CRLF line endings verbatim without normalization', () => {
     const source = 'hey!\r\nwebsite\r\n5 pages\r\nNeed by 20 Dec';
     const analysis = analyze(source);
@@ -125,7 +135,6 @@ describe('structured JSON export', () => {
     expect(exported.readiness).toEqual({
       settled: 4,
       total: 7,
-      percent: 57,
       gate: 'BLOCKED',
     });
     expect(exported.blockers).toEqual(['features', 'done', 'budget']);
@@ -276,5 +285,46 @@ describe('structured JSON export', () => {
     const wrongPageCount = structuredClone(valid);
     wrongPageCount.sourceProvenance!.pageCount = 3;
     expect(JsonExportSchema.safeParse(wrongPageCount).success).toBe(false);
+  });
+
+  it('exports reviewed conflict decision history and rejects tampered selected records', () => {
+    const base = analyze('website. 5 pages. 8 pages.');
+    const conflict = base.conflicts[0]!;
+    const fivePages = conflict.evidence.find(item => item.quote.text === '5 pages')!;
+    const record = {
+      id: `${conflict.id}:rev-1`,
+      conflictId: conflict.id,
+      slot: 'pages',
+      selectedDiagnosticId: fivePages.diagnosticId,
+      quote: fivePages.quote,
+      revision: 1,
+      status: 'selected' as const,
+      reviewedByUser: true as const,
+    };
+    const resolvedAnalysis = {
+      ...base,
+      brief: {
+        ...base.brief,
+        fields: base.brief.fields.map(field =>
+          field.slot === 'pages'
+            ? { slot: 'pages', status: 'settled' as const, value: fivePages.quote.text, evidenceIds: [fivePages.diagnosticId] }
+            : field,
+        ),
+        checklist: [
+          ...base.brief.checklist,
+          { text: fivePages.quote.text, evidenceIds: [fivePages.diagnosticId] },
+        ],
+      },
+      blockers: base.blockers.filter(b => b !== conflict.id),
+      settled: base.settled + 1,
+      decisionHistory: [record],
+    };
+    const exported = buildJsonExport(resolvedAnalysis);
+    expect(JsonExportSchema.safeParse(exported).success).toBe(true);
+    expect(exported.decisionHistory).toEqual([record]);
+
+    const tampered = structuredClone(exported);
+    tampered.decisionHistory[0]!.quote!.text = '99 pages';
+    expect(JsonExportSchema.safeParse(tampered).success).toBe(false);
   });
 });
