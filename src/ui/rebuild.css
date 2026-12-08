@@ -49,6 +49,19 @@ body[data-build=core] .hero-bottom{position:relative;z-index:2}
 body[data-build=core] .hero-graticule,
 body[data-build=core] .hero-object{z-index:0;pointer-events:none}
 body[data-build=core] .br-specular{background-color:var(--wine,#452631);color:var(--peach,#eebfa6)}
+
+/* Sample-folder interactive study polish */
+body[data-build=core] .new-evidence{padding:76px 7vw;gap:5vw;align-items:center}
+body[data-build=core] .document-study{width:100%;max-width:440px;justify-self:center;padding:20px;transform:none}
+body[data-build=core] .document-topline{padding-bottom:12px}
+body[data-build=core] .document-object{height:auto;min-height:190px;padding:18px 0 8px}
+body[data-build=core] .document-study:has(.folder-root[data-open]) .document-object{padding-top:82px}
+body[data-build=core] .document-toggle,
+body[data-build=core] .document-choice{min-height:44px;padding:11px 10px;white-space:normal}
+body[data-build=core] .document-helper{margin:8px 0 0;font-size:12px;color:var(--muted,#382b39)}
+body[data-build=core] .document-inspector{min-height:0;padding:14px 16px;margin-top:12px}
+body[data-build=core] .document-caption{font-size:12px;color:var(--muted,#382b39);margin-top:14px}
+@media(max-width:680px){body[data-build=core] .document-study{margin:28px 0 0;padding:16px}body[data-build=core] .document-object{height:auto;min-height:165px;padding:12px 0 6px}body[data-build=core] .document-caption{font-size:12px}}
 /* Cinematic revision — layout and motion belong to the website, not the editor. */
 body[data-build=core] .topbar .br-logo:after{content:none}
 body[data-build=core] .topbar .br-logo{display:flex;align-items:center;gap:10px}

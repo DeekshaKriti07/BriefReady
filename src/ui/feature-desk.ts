@@ -1,16 +1,17 @@
 import type {Analysis} from '../contract/schemas';
 import {node} from './dom';
 import {combineReplyDraft,deskTabs,exampleConflictSource,exampleQuestions,locateUniqueQuote,safeImage,validRegion,type DeskTab,type LocalMapping,type Region} from './feature-desk-model';
+import {createBrowserVoiceEnvironment,MAX_REQUEST_PLUS_REPLY_CHARS,VoiceAssistantController} from './voice-assistant';
 import './feature-desk.css';
 
-/** Companion presentation layer. No engine/worker mutation and no microphone API. */
+/** Companion UI layer. Browser speech APIs are consent-gated and never auto-confirm requirements. */
 export function mountFeatureDesk():()=>void{
  const rail=document.querySelector<HTMLElement>('.fd-workflow-nav'),desk=document.querySelector<HTMLElement>('#feature-desk');
  if(!rail||!desk)return()=>{};
  const query=<T extends HTMLElement=HTMLElement>(id:string)=>{const el=document.getElementById(id);if(!el)throw new Error('Feature desk element missing: '+id);return el as T;};
  const abort=new AbortController(),signal=abort.signal;
  const listen=(target:EventTarget,event:string,fn:EventListener)=>target.addEventListener(event,fn,{signal});
- let disposed=false,analysis:Analysis|undefined,questions:string[]=[],questionIndex=0,questionMode:'analysis'|'example'|'none'='none',sourceFresh=false;
+ let disposed=false,analysis:Analysis|undefined,questions:Array<{id?:string;text:string}>=[],questionIndex=0,questionMode:'analysis'|'example'|'none'='none',sourceFresh=false;
  const moveTo=(el:HTMLElement)=>{el.scrollIntoView({block:'start',behavior:'instant'});el.focus({preventScroll:true});};
  const show=(name:DeskTab,focus=false)=>{for(const tab of deskTabs){const selected=tab===name;const control=query<HTMLButtonElement>('fd-tab-'+tab);control.setAttribute('aria-selected',String(selected));control.tabIndex=selected?0:-1;query('fd-panel-'+tab).hidden=!selected;if(selected&&focus)control.focus();}};
  for(const [i,name] of deskTabs.entries()){
@@ -63,23 +64,67 @@ export function mountFeatureDesk():()=>void{
   mappings.push({id:++mapId,intent:intent as LocalMapping['intent'],author:author as LocalMapping['author'],instruction,reference,build,referenceName:images.reference.name+' · image revision '+images.reference.version,buildName:images.build.name+' · image revision '+images.build.version,example:images.reference.example||images.build.example});renderMaps();query<HTMLInputElement>('fd-map-reviewed').checked=false;query('fd-map-status').textContent='Saved in this tab only. No engine decision or readiness score was changed.';
  });
  listen(query('fd-map-export'),'click',()=>{if(!mappings.length)return;const blob=new Blob([JSON.stringify({kind:'briefready-local-ui-mappings',notEngineEvidence:true,imagesIncluded:false,mappings},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='briefready-local-mappings.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);query('fd-map-status').textContent='Exported local mapping JSON. It contains coordinates and labels, not screenshots or verified engine evidence.';});
- // Voice UI deliberately uses no speech service. Typing/review/transfer are real.
+ // Real browser speech integration (feature-detected, consent-gated) with always-available typing fallback.
+ const voiceCard=desk.querySelector<HTMLElement>('.fd-voice-card')!;
+ const voiceTranscript=query<HTMLTextAreaElement>('fd-transcript');
+ const voiceConsent=query<HTMLInputElement>('fd-voice-consent');
+ const voiceLang=query<HTMLSelectElement>('fd-voice-lang');
+ const voiceStart=query<HTMLButtonElement>('fd-voice-start');
+ const voiceStop=query<HTMLButtonElement>('fd-voice-stop');
+ const voiceCancel=query<HTMLButtonElement>('fd-voice-cancel');
+ const voiceRead=query<HTMLButtonElement>('fd-voice-read');
+ const voiceInterim=query('fd-voice-interim');
+ const voiceError=query('fd-voice-error');
+ const syncVoiceButtons=(snap=voiceController.getSnapshot())=>{
+  const active=snap.state==='requesting'||snap.state==='listening'||snap.state==='stopping';
+  voiceStart.disabled=!snap.recognitionSupported||!voiceConsent.checked||!questions.length||active;
+  voiceStop.disabled=snap.state!=='requesting'&&snap.state!=='listening';
+  voiceCancel.disabled=!active;
+  voiceRead.disabled=!snap.synthesisSupported||active||!questions.length;
+ };
+ const voiceController=new VoiceAssistantController(createBrowserVoiceEnvironment(),{
+  getTranscript:()=>voiceTranscript.value,
+  setTranscript:(value)=>{voiceTranscript.value=value;},
+  onFinalTranscript:()=>{
+   query<HTMLInputElement>('fd-answer-reviewed').checked=false;
+   query('fd-transcript-origin').textContent='Dictated draft (editable, unverified) · review numbers, dates and negations before transfer.';
+   refreshTransfer();
+  },
+  onStateChange:(snap)=>{
+   query('fd-voice-support-tag').textContent=snap.recognitionSupported?'BROWSER SPEECH / TYPING AVAILABLE':'TYPING AVAILABLE / SPEECH UNSUPPORTED';
+   query('fd-voice-state').textContent=snap.statusText;
+   voiceCard.dataset.state=snap.state;
+   syncVoiceButtons(snap);
+   voiceInterim.hidden=!snap.interimText;
+   voiceInterim.textContent=snap.interimText?'Interim speech (not saved): '+snap.interimText:'';
+   voiceError.hidden=!snap.errorText;
+   voiceError.textContent=snap.errorText;
+   query('fd-record-note').textContent=snap.recognitionSupported
+    ?(snap.voiceNote||'Click Start listening to open microphone dictation when ready.')
+    :'Speech recognition is unavailable in this browser. Type your answer below.';
+  },
+ });
  function renderQueue():void{
   query('fd-question-origin').textContent=questionMode==='example'?'ILLUSTRATIVE EXAMPLE QUESTIONS · not generated from your request.':questionMode==='analysis'?(sourceFresh?'Questions from the latest analysis.':'Request changed · these questions are stale. Clarify again before using them.'):'Analyse a request to load its questions, or load a labelled example.';
-  const list=query('fd-voice-queue');list.replaceChildren();questions.forEach((text,index)=>{const li=node('li'),button=node('button','',text);button.type='button';button.setAttribute('aria-current',String(index===questionIndex));listen(button,'click',()=>{questionIndex=index;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();});li.append(button);list.append(li);});query('fd-current-question').textContent=questions[questionIndex]??'Start with the question.';query('fd-voice-position').textContent=questions.length?`${questionMode==='example'?'EXAMPLE / ':''}QUESTION ${questionIndex+1} OF ${questions.length}`:'NO QUESTION SELECTED';
+  const list=query('fd-voice-queue');list.replaceChildren();questions.forEach((item,index)=>{const li=node('li'),button=node('button','',item.text);button.type='button';button.setAttribute('aria-current',String(index===questionIndex));if(item.id)button.dataset.questionId=item.id;listen(button,'click',()=>{voiceController.cancelListening();questionIndex=index;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();});li.append(button);list.append(li);});query('fd-current-question').textContent=questions[questionIndex]?.text??'Start with the question.';query('fd-voice-position').textContent=questions.length?`${questionMode==='example'?'EXAMPLE / ':''}QUESTION ${questionIndex+1} OF ${questions.length}`:'NO QUESTION SELECTED';
+  syncVoiceButtons();
  }
- function refreshTransfer():void{const text=query<HTMLTextAreaElement>('fd-transcript').value;query<HTMLButtonElement>('fd-transfer-answer').disabled=!text.trim()||!query<HTMLInputElement>('fd-answer-reviewed').checked||!sourceFresh||questionMode!=='analysis'||!questions.length;}
- const onAnalysis=(event:Event)=>{analysis=(event as CustomEvent<Analysis>).detail;sourceFresh=true;questions=analysis.questions.map(q=>q.text);questionMode='analysis';questionIndex=Math.min(questionIndex,Math.max(0,questions.length-1));query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();};
- const onSourceChange=()=>{sourceFresh=false;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();};
+ function refreshTransfer():void{const text=voiceTranscript.value;query<HTMLButtonElement>('fd-transfer-answer').disabled=!text.trim()||!query<HTMLInputElement>('fd-answer-reviewed').checked||!sourceFresh||questionMode!=='analysis'||!questions.length;}
+ const onAnalysis=(event:Event)=>{voiceController.cancelListening();analysis=(event as CustomEvent<Analysis>).detail;sourceFresh=true;questions=analysis.questions.map(q=>({id:q.ruleId,text:q.text}));questionMode='analysis';questionIndex=Math.min(questionIndex,Math.max(0,questions.length-1));query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();};
+ const onSourceChange=()=>{voiceController.cancelListening();sourceFresh=false;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();};
  listen(window,'briefready:analysis',onAnalysis);listen(window,'briefready:sourcechanged',onSourceChange);
- listen(query('fd-voice-example'),'click',()=>{questions=[...exampleQuestions];questionMode='example';questionIndex=0;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();query('fd-voice-status').textContent='Example mode. Example answers cannot be transferred into your real request.';});
- listen(query('fd-transcript'),'input',()=>{query<HTMLInputElement>('fd-answer-reviewed').checked=false;query('fd-transcript-origin').textContent='Typed draft · not yet added to the request.';refreshTransfer();});listen(query('fd-answer-reviewed'),'change',refreshTransfer);
- listen(query('fd-next-question'),'click',()=>{if(!questions.length){query('fd-voice-status').textContent='Analyse a request or load example questions first.';return;}questionIndex=(questionIndex+1)%questions.length;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();query('fd-voice-status').textContent='Question changed. Your draft is kept; review whether it answers this question.';});
- listen(query('fd-clear-answer'),'click',()=>{query<HTMLTextAreaElement>('fd-transcript').value='';query<HTMLInputElement>('fd-answer-reviewed').checked=false;refreshTransfer();query('fd-voice-status').textContent='Answer draft cleared. Existing request and reply composer are unchanged.';});
- listen(query('fd-transfer-answer'),'click',()=>{refreshTransfer();if(query<HTMLButtonElement>('fd-transfer-answer').disabled)return;const reply=document.querySelector<HTMLTextAreaElement>('#client-reply');if(!reply||reply.readOnly){query('fd-voice-status').textContent='The reply composer is busy or unavailable. Wait for the operation to finish.';return;}const text=query<HTMLTextAreaElement>('fd-transcript').value,combined=combineReplyDraft(reply.value,text);if((analysis?.source.length??0)+1+combined.length>20000){query('fd-voice-status').textContent='This answer would exceed the combined 20,000-character limit. Shorten the draft first.';return;}reply.value=combined;reply.dispatchEvent(new Event('input',{bubbles:true}));query<HTMLInputElement>('fd-answer-reviewed').checked=false;query<HTMLTextAreaElement>('fd-transcript').value='';refreshTransfer();query('fd-voice-status').textContent='Exact wording added to the reply draft. Authorship was not asserted and the reply was not applied.';moveTo(reply);});
- // Wire preview feedback without pretending to record or transcribe.
- const voiceCard=desk.querySelector<HTMLElement>('.fd-voice-card')!;
- for(const control of desk.querySelectorAll<HTMLButtonElement>('[data-voice-preview]'))listen(control,'click',()=>{const state=control.dataset.voicePreview!;voiceCard.dataset.preview=state;query('fd-voice-state').textContent=state;query('fd-voice-preview-note').textContent=state==='Permission denied preview'?'Permission-denied UI preview. No microphone request was made. Typing remains available.':state==='NOT RECORDING'?'UI preview reset. No audio was recorded.':state+' only. No microphone is active and no transcript will be generated.';});
+ listen(window,'briefready:route',()=>{if(document.body.dataset.route!=='workspace')voiceController.cancelListening();});
+ listen(window,'pagehide',()=>voiceController.cancelListening());
+ listen(voiceConsent,'change',()=>voiceController.setConsent(voiceConsent.checked));
+ listen(voiceStart,'click',()=>{voiceController.startListening(voiceLang.value);});
+ listen(voiceStop,'click',()=>{voiceController.stopListening();});
+ listen(voiceCancel,'click',()=>{voiceController.cancelListening();});
+ listen(voiceRead,'click',()=>{const q=questions[questionIndex]?.text;if(q)voiceController.readQuestionAloud(q);});
+ listen(query('fd-voice-example'),'click',()=>{voiceController.cancelListening();questions=exampleQuestions.map(text=>({text}));questionMode='example';questionIndex=0;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();query('fd-voice-status').textContent='Example mode. Example answers cannot be transferred into your real request.';});
+ listen(voiceTranscript,'input',()=>{query<HTMLInputElement>('fd-answer-reviewed').checked=false;query('fd-transcript-origin').textContent='Typed draft · unverified and not yet added to the request.';refreshTransfer();});listen(query('fd-answer-reviewed'),'change',refreshTransfer);
+ listen(query('fd-next-question'),'click',()=>{if(!questions.length){query('fd-voice-status').textContent='Analyse a request or load example questions first.';return;}voiceController.cancelListening();questionIndex=(questionIndex+1)%questions.length;query<HTMLInputElement>('fd-answer-reviewed').checked=false;renderQueue();refreshTransfer();query('fd-voice-status').textContent='Question changed. Your draft is kept; review whether it answers this question.';});
+ listen(query('fd-clear-answer'),'click',()=>{voiceController.cancelListening();voiceTranscript.value='';query<HTMLInputElement>('fd-answer-reviewed').checked=false;refreshTransfer();query('fd-voice-status').textContent='Answer draft cleared. Existing request and reply composer are unchanged.';});
+ listen(query('fd-transfer-answer'),'click',()=>{refreshTransfer();if(query<HTMLButtonElement>('fd-transfer-answer').disabled)return;const reply=document.querySelector<HTMLTextAreaElement>('#client-reply');if(!reply||reply.readOnly){query('fd-voice-status').textContent='The reply composer is busy or unavailable. Wait for the operation to finish.';return;}const text=voiceTranscript.value,combined=combineReplyDraft(reply.value,text);if((analysis?.source.length??0)+1+combined.length>MAX_REQUEST_PLUS_REPLY_CHARS){query('fd-voice-status').textContent=`This answer would exceed the combined ${MAX_REQUEST_PLUS_REPLY_CHARS.toLocaleString('en-US')}-character limit. Shorten the draft first.`;return;}reply.value=combined;reply.dispatchEvent(new Event('input',{bubbles:true}));query<HTMLInputElement>('fd-answer-reviewed').checked=false;voiceTranscript.value='';refreshTransfer();query('fd-voice-status').textContent='Exact wording added to the reply draft. Authorship was not asserted and the reply was not applied.';moveTo(reply);});
  // Conflict and reply examples are separated from all actual source state.
  listen(query('fd-conflict-example'),'click',()=>{
   const host=query('fd-conflict-content');host.replaceChildren(node('p','fd-status-tag','ILLUSTRATIVE EXAMPLE / NOT YOUR REQUEST'));const pair=node('div','fd-pair');
@@ -91,5 +136,5 @@ export function mountFeatureDesk():()=>void{
  });
  const ocr=query<HTMLTextAreaElement>('fd-ocr-correction'),ocrReview=query<HTMLInputElement>('fd-ocr-review');listen(ocr,'input',()=>{ocrReview.checked=false;query('fd-ocr-status').textContent='Example correction changed · needs review again. No real OCR is enabled.';});listen(ocrReview,'change',()=>{query('fd-ocr-status').textContent=ocrReview.checked?'Example review acknowledged · not imported, verified or promoted to evidence.':'Needs review · OCR is not enabled for real imports.';});
  renderQueue();refreshTransfer();
- return()=>{disposed=true;abort.abort();rail.remove();desk.remove();};
+ return()=>{disposed=true;voiceController.dispose();abort.abort();rail.remove();desk.remove();};
 }
