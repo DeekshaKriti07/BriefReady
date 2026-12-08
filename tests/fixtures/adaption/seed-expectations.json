@@ -1,0 +1,443 @@
+[
+  {
+    "id": "BR-S01",
+    "category": "explicit-pages",
+    "source": "Website for a fictional kite workshop. 7 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {
+        "pages": "7 pages"
+      },
+      "unresolved": [
+        "budget",
+        "deadline"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S02",
+    "category": "explicit-deadline",
+    "source": "Website for an imaginary lantern club. Due 18 November 2027.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {
+        "deadline": "Due 18 November 2027"
+      },
+      "unresolved": [
+        "budget"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S03",
+    "category": "explicit-budget",
+    "source": "Website for a make-believe seed exchange. Budget 6400 rupees.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {
+        "budget": "Budget 6400 rupees"
+      },
+      "unresolved": [
+        "deadline"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S04",
+    "category": "missing-decisions",
+    "source": "Website for a fictional origami gallery.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "budget",
+        "deadline",
+        "pages"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S05",
+    "category": "vague-style",
+    "source": "A polished website for an imaginary chalk museum.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "budget",
+        "deadline"
+      ],
+      "conflicts": [],
+      "unclearSlots": [
+        "style"
+      ]
+    },
+    "exploratory": "Style vocabulary coverage for “polished”. The intended Unclear style finding was absent in the initial run."
+  },
+  {
+    "id": "BR-S06",
+    "category": "vague-timing",
+    "source": "Website for an invented pottery fair. Please deliver ASAP.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "deadline"
+      ],
+      "conflicts": [],
+      "unclearSlots": [
+        "deadline"
+      ]
+    }
+  },
+  {
+    "id": "BR-S07",
+    "category": "page-conflict",
+    "source": "Website for a fictional compass shop. 4 pages. 9 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "pages"
+      ],
+      "conflicts": [
+        "pages"
+      ]
+    }
+  },
+  {
+    "id": "BR-S08",
+    "category": "reverse-page-conflict",
+    "source": "Website for an invented marble tournament. 9 pages. 4 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "pages"
+      ],
+      "conflicts": [
+        "pages"
+      ]
+    }
+  },
+  {
+    "id": "BR-S09",
+    "category": "deadline-conflict",
+    "source": "Website for a fictional puppet theatre. Due 6 November. Due 19 November.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "deadline"
+      ],
+      "conflicts": [
+        "deadline"
+      ]
+    }
+  },
+  {
+    "id": "BR-S10",
+    "category": "budget-conflict",
+    "source": "Website for an imaginary paper planetarium. Budget ₹32000. Budget ₹48000.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "budget"
+      ],
+      "conflicts": [
+        "budget"
+      ]
+    }
+  },
+  {
+    "id": "BR-S11",
+    "category": "no-page-count",
+    "source": "Website for a fictional model village. Not 12 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "pages"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S12",
+    "category": "exclude-alternative",
+    "source": "Website for an invented clock shop. Not 11 pages. 6 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {
+        "pages": "6 pages"
+      },
+      "unresolved": [],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S13",
+    "category": "hedged-pages",
+    "source": "Website for an imaginary card shop. Maybe 14 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "pages"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S14",
+    "category": "page-options",
+    "source": "Website for a fictional puzzle club. 7 or 10 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "pages"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S15",
+    "category": "repeated-pages",
+    "source": "Website for an imaginary pinwheel shop. 8 pages. 8 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {
+        "pages": "8 pages"
+      },
+      "unresolved": [],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S16",
+    "category": "general-features",
+    "source": "A fictional sorting project. Features: labels, sorting.",
+    "options": {
+      "pack": "general"
+    },
+    "expected": {
+      "settledQuotes": {
+        "features": "labels, sorting"
+      },
+      "unresolved": [
+        "budget",
+        "deadline"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S17",
+    "category": "general-missing",
+    "source": "An imaginary workshop wants a planning tool.",
+    "options": {
+      "pack": "general"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "budget",
+        "deadline"
+      ],
+      "conflicts": []
+    },
+    "exploratory": "General deliverable extraction for a single planning-tool request. The initial run emitted a deliverable conflict with no competing client claims."
+  },
+  {
+    "id": "BR-S18",
+    "category": "unicode-offset",
+    "source": "🪁 A fictional kite archive needs a website. 3 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {
+        "pages": "3 pages"
+      },
+      "unresolved": [],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S19",
+    "category": "numeric-budget",
+    "source": "Website for an imaginary ink fair. Budget $2.5k.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {
+        "budget": "Budget $2.5k"
+      },
+      "unresolved": [
+        "deadline"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S20",
+    "category": "different-currencies",
+    "source": "Website for a fictional paper trail. Budget $900. Budget ₹900.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "budget"
+      ],
+      "conflicts": [
+        "budget"
+      ]
+    }
+  },
+  {
+    "id": "BR-S21",
+    "category": "ambiguous-reply",
+    "source": "Website for a fictional clay market.",
+    "reply": "Maybe 6 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "deadline"
+      ],
+      "conflicts": [],
+      "reply": {
+        "status": "ambiguous",
+        "unresolved": [
+          "pages"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BR-S22",
+    "category": "unmapped-reply",
+    "source": "Website for an imaginary map club.",
+    "reply": "Sounds good to me.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "pages"
+      ],
+      "conflicts": [],
+      "reply": {
+        "status": "unmapped",
+        "unresolved": [
+          "pages"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BR-S23",
+    "category": "mapped-reply",
+    "source": "Website for a fictional weaving fair.",
+    "reply": "13 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "pages"
+      ],
+      "conflicts": [],
+      "reply": {
+        "status": "mapped",
+        "unresolved": []
+      }
+    }
+  },
+  {
+    "id": "BR-S24",
+    "category": "reference-date",
+    "source": "Website for an imaginary shadow museum. Need by tomorrow.",
+    "options": {
+      "pack": "website"
+    },
+    "expected": {
+      "settledQuotes": {},
+      "unresolved": [
+        "deadline"
+      ],
+      "conflicts": []
+    }
+  },
+  {
+    "id": "BR-S25",
+    "category": "implicit-reply",
+    "source": "Website for an invented pebble fair.",
+    "reply": "Go with the second one.",
+    "options": {
+      "pack": "website"
+    },
+    "exploratory": "Resolving an ordinal reply requires the question and its choices."
+  },
+  {
+    "id": "BR-S26",
+    "category": "revision-negation",
+    "source": "Website for a fictional bookmark shop. 6 pages. We no longer need 6 pages.",
+    "options": {
+      "pack": "website"
+    },
+    "exploratory": "Distinguishing revocation from an exclusion requires temporal scope."
+  },
+  {
+    "id": "BR-S27",
+    "category": "feature-exclusion",
+    "source": "Website for a fictional lantern market. Features: search, catalogue. No sign-in.",
+    "options": {
+      "pack": "website"
+    },
+    "exploratory": "Do not score coverage of feature exclusions as a structured settled field."
+  }
+]
