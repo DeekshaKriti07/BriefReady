@@ -112,11 +112,12 @@ function pad2(n: number): string {
 
 function extractDeliverables(tokens: Token[], pack: Pack): SemanticHit[] {
   const hits: SemanticHit[] = [];
-  const headWords = new Set(['website', 'site', 'webpage', 'web-page', 'portal']);
+  const headWords = new Set(['website', 'site', 'webpage', 'web-page', 'portal', ...(pack.id === 'general' ? ['app', 'application', 'video', 'campaign', 'report', 'dashboard', 'branding', 'brand', 'event', 'workshop'] : [])]);
   const twoWordHeads = [
     ['web', 'app'],
     ['web', 'application'],
     ['landing', 'page'],
+    ...(pack.id === 'general' ? [['mobile', 'app'], ['brand', 'identity'], ['analytics', 'dashboard'], ['consulting', 'engagement']] : []),
   ];
   const styleWords = new Set(
     pack.rules.filter(r => r.status === 'warning').flatMap(r => [
@@ -280,46 +281,71 @@ function extractDeadlines(tokens: Token[], hasReferenceDate: boolean): SemanticH
   const beforeCues = ['before'];
   const byCues = ['by', 'until'];
   const onCues = ['on', 'is'];
-  const leadVerbs = new Set(['completed', 'complete', 'ready', 'needed', 'need', 'launch', 'due', 'deadline', 'must', 'be', 'to']);
+  const afterCues = ['after'];
+  const leadVerbs = new Set(['completed', 'complete', 'ready', 'needed', 'need', 'launch', 'due', 'deadline', 'must', 'be', 'to', 'no', 'later', 'than']);
 
   const findIntroStart = (dateIdx: number): { startIdx: number; constraint: string } => {
     let startIdx = dateIdx;
     let constraint = 'by';
-    for (let j = dateIdx - 1; j >= Math.max(0, dateIdx - 4); j--) {
+    for (let j = dateIdx - 1; j >= Math.max(0, dateIdx - 5); j--) {
       const w = tokens[j]!.lower;
+      if (w === 'than' && tokens[j - 1]?.lower === 'later' && tokens[j - 2]?.lower === 'no') {
+        constraint = 'no later than';
+        startIdx = j - 2;
+        j -= 2;
+        continue;
+      }
       if (beforeCues.includes(w)) { constraint = 'before'; startIdx = j; }
+      else if (afterCues.includes(w)) { constraint = 'after'; startIdx = j; }
       else if (byCues.includes(w)) { constraint = 'by'; startIdx = j; }
       else if (onCues.includes(w)) { constraint = 'on'; startIdx = j; }
       else if (leadVerbs.has(w)) { startIdx = j; }
       else break;
     }
-    // Trim leading "to" / "be" / "is" if nothing meaningful before it
     while (startIdx < dateIdx && ['to', 'be', 'is'].includes(tokens[startIdx]!.lower)) startIdx++;
     return { startIdx, constraint };
   };
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i]!;
-    // DD/MM/YYYY or DD-MM-YYYY
+    // DD/MM/YYYY or DD-MM-YYYY (locale-safe: if both <= 12 and unequal, mark ambiguous)
     const dmy = tok.text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     if (dmy) {
       const d = Number(dmy[1]), m = Number(dmy[2]), y = Number(dmy[3]);
-      if (d >= 1 && d <= 31 && m >= 1 && m <= 12) {
+      if (d >= 1 && d <= 31 && m >= 1 && m <= 31) {
         const { startIdx, constraint } = findIntroStart(i);
         const startTok = tokens[startIdx]!;
-        const hedged = hasHedgeNear(tokens, startIdx, i);
-        hits.push({
-          ruleId: 'BR-302',
-          slot: 'deadline',
-          status: hedged ? 'warning' : 'ok',
-          start: startTok.start,
-          end: tok.end,
-          canonicalValue: `${y}-${pad2(m)}-${pad2(d)}`,
-          constraint,
-          ...(hedged ? { polarity: 'hedged' as const } : {}),
-          trace: [`BR-302: semantic date (${y}-${pad2(m)}-${pad2(d)}, ${constraint})`, `Source span [${startTok.start}, ${tok.end}) in UTF-16 code units`],
-        });
-        continue;
+        if (d <= 12 && m <= 12 && d !== m) {
+          hits.push({
+            ruleId: 'BR-302',
+            slot: 'deadline',
+            status: 'warning',
+            polarity: 'hedged',
+            start: startTok.start,
+            end: tok.end,
+            canonicalValue: `AMBIGUOUS:${tok.text}`,
+            constraint,
+            trace: [`BR-302: ambiguous numeric date (${tok.text}; DD/MM vs MM/DD)`, `Source span [${startTok.start}, ${tok.end}) in UTF-16 code units`],
+          });
+          continue;
+        }
+        const day = d > 12 ? d : m > 12 ? m : d;
+        const month = d > 12 ? m : m > 12 ? d : m;
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+          const hedged = hasHedgeNear(tokens, startIdx, i);
+          hits.push({
+            ruleId: 'BR-302',
+            slot: 'deadline',
+            status: hedged ? 'warning' : 'ok',
+            start: startTok.start,
+            end: tok.end,
+            canonicalValue: `${y}-${pad2(month)}-${pad2(day)}`,
+            constraint,
+            ...(hedged ? { polarity: 'hedged' as const } : {}),
+            trace: [`BR-302: semantic date (${y}-${pad2(month)}-${pad2(day)}, ${constraint})`, `Source span [${startTok.start}, ${tok.end}) in UTF-16 code units`],
+          });
+          continue;
+        }
       }
     }
     // ISO YYYY-MM-DD
@@ -393,7 +419,7 @@ function extractDeadlines(tokens: Token[], hasReferenceDate: boolean): SemanticH
   return hits;
 }
 
-function extractBudgets(tokens: Token[]): SemanticHit[] {
+function extractBudgets(tokens: Token[], clause: Segment): SemanticHit[] {
   const hits: SemanticHit[] = [];
   const hasBudgetWord = tokens.some(t => t.lower === 'budget');
 
@@ -448,9 +474,11 @@ function extractBudgets(tokens: Token[]): SemanticHit[] {
     if (!hasBudgetWord && currency === 'UNKNOWN') continue;
 
     let constraint: string | undefined;
-    const budgetIdx = tokens.findIndex(t => t.lower === 'budget');
-    if (budgetIdx >= 0 && budgetIdx < startIdx) {
-      startIdx = budgetIdx;
+    if (hits.length === 0) {
+      const budgetIdx = tokens.findIndex(t => t.lower === 'budget');
+      if (budgetIdx >= 0 && budgetIdx < startIdx) {
+        startIdx = budgetIdx;
+      }
     }
     for (let j = Math.max(0, i - 3); j < i; j++) {
       if (['under', 'max', 'maximum', 'below'].includes(tokens[j]!.lower)) {
@@ -478,6 +506,28 @@ function extractBudgets(tokens: Token[]): SemanticHit[] {
       ],
     });
     i = endIdx;
+  }
+  if (hits.length === 2) {
+    const between = clause.text.slice(hits[0]!.end - clause.start, hits[1]!.start - clause.start).trim();
+    if (between === '–' || between === '-' || between.toLowerCase() === 'to') {
+      const a = hits[0]!;
+      const b = hits[1]!;
+      return [{
+        ruleId: 'BR-307',
+        slot: 'budget',
+        status: 'warning',
+        polarity: 'hedged',
+        start: a.start,
+        end: b.end,
+        canonicalValue: `${a.canonicalValue}-${b.canonicalValue}`,
+        currency: a.currency !== 'UNKNOWN' ? a.currency : b.currency,
+        constraint: 'range',
+        trace: [
+          `BR-307: budget range ${a.canonicalValue}-${b.canonicalValue} (${a.currency !== 'UNKNOWN' ? a.currency : b.currency})`,
+          `Source span [${a.start}, ${b.end}) in UTF-16 code units`,
+        ],
+      }];
+    }
   }
   return hits;
 }
@@ -605,11 +655,12 @@ function extractCoordinatedFeatures(tokens: Token[], clause: Segment): SemanticH
 export function extractSemanticHits(pack: Pack, clause: Segment, options: { referenceDate?: string }): SemanticHit[] {
   const tokens = tokenize(clause.text, clause.start);
   if (!tokens.length) return [];
+  const hasPagesSlot = pack.slots.some(s => s.id === 'pages');
   return [
     ...extractDeliverables(tokens, pack),
-    ...extractPages(tokens, clause),
+    ...(hasPagesSlot ? extractPages(tokens, clause) : []),
     ...extractDeadlines(tokens, Boolean(options.referenceDate)),
-    ...extractBudgets(tokens),
+    ...extractBudgets(tokens, clause),
     ...extractCoordinatedFeatures(tokens, clause),
   ];
 }

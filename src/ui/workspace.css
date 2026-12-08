@@ -40,3 +40,13 @@ body[data-build=core] .readiness-banner{background:var(--surface);border-color:v
 .onboarding{margin:14px 0 18px;padding:14px 18px;border:1px solid rgba(59,53,75,.14);border-radius:14px;background:rgba(255,255,255,.55)}
 .onboarding[hidden]{display:none}
 input[id^="rationale-"]{display:block;width:100%;max-width:520px;margin:6px 0 10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(59,53,75,.2);background:#fff;font:inherit}
+
+@media (forced-colors: active) {
+  body, main, .workspace, .results-card, .diagnostic, .public-card {
+    forced-color-adjust: auto;
+    border-color: CanvasText;
+  }
+  button, a, select, input, textarea {
+    forced-color-adjust: auto;
+  }
+}

@@ -42,7 +42,9 @@ Client Input / File (.txt, .md, .docx, .pdf)
 
 ## Evaluation & Benchmarks
 
-Measured against the 30-fixture synthetic gold set (`tests/unit/gold-set.test.ts` + `tests/fixtures/gold-set.json`):
+> **Synthetic Accuracy Notice:** Measured on synthetic regression fixtures; real-world accuracy has not yet been established.
+
+Measured against the synthetic datasets (`tests/unit/gold-set.test.ts` + `tests/unit/semantic-paraphrases.test.ts`):
 
 | Metric | Measured Score |
 | --- | --- |
@@ -62,7 +64,8 @@ Measured deterministic analysis latency (`tests/unit/benchmark.test.ts`, Vitest 
 | `100,000` | `346.65 ms` |
 
 Production build (`pnpm build:judging`) bundle split with lazy-loaded extractors:
-- `index.js`: `149.94 kB` (`49.65 kB` gzip)
+- `index.js`: `251.37 kB` (`83.51 kB` gzip)
+- `worker.js`: `154.89 kB`
 - `docx` chunk (lazy): `300.42 kB`
 - `pdf` chunk (lazy): `519.10 kB`
 
@@ -70,7 +73,9 @@ Production build (`pnpm build:judging`) bundle split with lazy-loaded extractors
 
 - 100% local in-browser execution (main thread + Web Worker).
 - Zero telemetry, zero analytics, zero backend APIs, and zero external LLM calls.
+- Accepted session state is stored **unencrypted** in `localStorage` (`briefready:session:v1`, capped at `50,000` UTF-16 code units) in the user's browser profile until **Clear saved data** is clicked.
 - Raw uploaded binary files are never persisted to `localStorage`.
+- Multi-user collaboration, accounts, cross-device sync, and team sharing are future architecture, not current functionality.
 
 ## Local Setup & Verification
 
