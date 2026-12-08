@@ -2,14 +2,20 @@ import type { Conflict, Diagnostic, Pack } from '../contract/schemas';
 import { words } from './text';
 
 const monthNumber: Record<string, string> = {
-  jan:'01',january:'01',feb:'02',february:'02',mar:'03',march:'03',apr:'04',april:'04',may:'05',jun:'06',june:'06',
-  jul:'07',july:'07',aug:'08',august:'08',sep:'09',september:'09',oct:'10',october:'10',nov:'11',november:'11',dec:'12',december:'12',
+  jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03', apr: '04', april: '04', may: '05', jun: '06', june: '06',
+  jul: '07', july: '07', aug: '08', august: '08', sep: '09', september: '09', oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12',
 };
 function integerKey(token: string): string { return token.replace(/^0+(?=\d)/, ''); }
 
 export function canonicalComparisonKey(pack: Pack, diagnostic: Diagnostic): string | undefined {
   if (!diagnostic.quote || !diagnostic.slot) return undefined;
-  const tokens = words(diagnostic.quote!.text);
+  if (diagnostic.canonicalValue) {
+    if (diagnostic.slot === 'budget') {
+      return `budget:${diagnostic.currency ?? 'UNKNOWN'}:${diagnostic.canonicalValue}`;
+    }
+    return `${diagnostic.slot}:${diagnostic.canonicalValue}`;
+  }
+  const tokens = words(diagnostic.quote.text);
   const pattern = pack.rules.find(rule => rule.id === diagnostic.ruleId)?.pattern;
   if (diagnostic.slot === 'budget') {
     const numToken = tokens.find(t => /^\d+k?$/.test(t));
@@ -23,7 +29,7 @@ export function canonicalComparisonKey(pack: Pack, diagnostic: Diagnostic): stri
             ? 'EUR'
             : tokens.includes('£') || tokens.includes('gbp') || tokens.includes('pounds')
               ? 'GBP'
-              : 'NONE';
+              : 'UNKNOWN';
       return `budget:${currency}:${amount}`;
     }
   }
@@ -51,12 +57,14 @@ export function detectConflicts(pack: Pack, diagnostics: Diagnostic[]): Conflict
 
   for (const diagnostic of diagnostics) {
     if (diagnostic.status === 'error' || diagnostic.polarity === 'negated' || !positiveRules.has(diagnostic.ruleId) || additiveRules.has(diagnostic.ruleId) || !diagnostic.slot || !diagnostic.quote || !requiredSlots.has(diagnostic.slot)) continue;
+    // Features are additive unless directly negated on the same feature target (handled below).
+    if (diagnostic.slot === 'features') continue;
     const evidence = bySlot.get(diagnostic.slot) ?? [];
     evidence.push(diagnostic);
     bySlot.set(diagnostic.slot, evidence);
   }
 
-  return [...bySlot.entries()].flatMap(([slot, evidence]) => {
+  const conflicts: Conflict[] = [...bySlot.entries()].flatMap(([slot, evidence]) => {
     const values = new Set(evidence.map(item => canonicalComparisonKey(pack, item)));
     if (values.size < 2) return [];
     return [{
@@ -66,5 +74,28 @@ export function detectConflicts(pack: Pack, diagnostics: Diagnostic[]): Conflict
         .sort((a, b) => a.quote!.start - b.quote!.start || a.id.localeCompare(b.id))
         .map(item => ({ diagnosticId: item.id, quote: item.quote! })),
     }];
-  }).sort((a, b) => a.slot.localeCompare(b.slot));
+  });
+
+  // Feature polarity conflict: positive feature vs negated feature for the same target (e.g. "blog" vs "do not include a blog")
+  const featureNegated = diagnostics.filter(d => d.slot === 'features' && d.polarity === 'negated' && d.quote);
+  const featurePositive = diagnostics.filter(d => d.slot === 'features' && d.status === 'ok' && d.polarity !== 'negated' && d.quote);
+  if (featureNegated.length && featurePositive.length) {
+    for (const neg of featureNegated) {
+      const target = (neg.canonicalValue ?? '').replace(/^negated:/, '').trim();
+      if (!target) continue;
+      const pos = featurePositive.find(p => p.quote!.text.toLowerCase().includes(target) || (p.canonicalValue ?? '').includes(target));
+      if (pos) {
+        conflicts.push({
+          id: 'conflict:features',
+          slot: 'features',
+          evidence: [pos, neg]
+            .sort((a, b) => a.quote!.start - b.quote!.start)
+            .map(item => ({ diagnosticId: item.id, quote: item.quote! })),
+        });
+        break;
+      }
+    }
+  }
+
+  return conflicts.sort((a, b) => a.slot.localeCompare(b.slot));
 }

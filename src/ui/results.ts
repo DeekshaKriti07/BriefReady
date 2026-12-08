@@ -27,6 +27,13 @@ export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,en
     }else{
       row.append(q,position);
     }
+    const metaParts:string[]=[];
+    if(d.line)metaParts.push(`Line ${d.line}`);
+    if(d.canonicalValue){
+      const extra=[d.constraint,d.currency==='UNKNOWN'?'currency unknown':d.currency].filter(Boolean).join(', ');
+      metaParts.push(`Canonical: ${d.canonicalValue}${extra?` (${extra})`:''}`);
+    }
+    if(metaParts.length)row.append(node('p','brief-note',metaParts.join(' · ')));
   }else row.append(node('p','missing-description',`${d.slot?labels[d.slot]??d.slot:'Detail'} has not been stated. To be confirmed.`));
   for(const line of d.trace){const match=line.match(/at \[(\d+), (\d+)\)/);if(match){const start=Number(match[1]),end=Number(match[2]);if(start>=0&&end>start&&end<=source.length){row.append(node('blockquote','source-quote',`Related wording: “${source.slice(start,end)}” [${start}, ${end})`));}}}
   row.append(detail('Why this was flagged',d.trace));

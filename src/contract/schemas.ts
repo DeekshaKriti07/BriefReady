@@ -11,6 +11,10 @@ export const DiagnosticSchema = z.strictObject({
   id: Id, ruleId: RuleId, slot: Id.optional(), status: z.enum(['ok', 'warning', 'error']),
   quote: QuoteSchema.optional(), trace: z.array(z.string().min(1)).min(1), dependencies: z.array(Id),
   readByYou: z.boolean().optional(), polarity: z.enum(['negated', 'hedged']).optional(),
+  canonicalValue: z.string().optional(),
+  currency: z.string().optional(),
+  constraint: z.string().optional(),
+  line: z.number().int().positive().optional(),
 }).superRefine((d, ctx) => {
   if (d.status === 'error' ? d.quote !== undefined : d.quote === undefined)
     ctx.addIssue({ code: 'custom', path: ['quote'], message: 'Confirmed/Unclear require a quote; Missing must not have one' });

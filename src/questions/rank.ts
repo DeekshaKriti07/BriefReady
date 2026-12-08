@@ -2,6 +2,12 @@ import type { Brief, Conflict, Diagnostic, Pack, Question } from '../contract/sc
 export function rank(pack:Pack,diagnostics:Diagnostic[],brief:Brief,conflicts:Conflict[]=[]):Question[]{
   const questions:Question[]=[];
   for(const slot of pack.slots){
+    if(slot.id==='budget'){
+      const unknownCurrency=diagnostics.find(d=>d.slot==='budget'&&d.status==='ok'&&d.currency==='UNKNOWN');
+      if(unknownCurrency){
+        questions.push({ruleId:unknownCurrency.ruleId,slot:'budget',text:`What currency does the “${unknownCurrency.quote?.text ?? ''}” budget use?`,severity:1,weight:slot.weight,dependents:0,priority:10+3*slot.weight});
+      }
+    }
     if(brief.fields.some(f=>f.slot===slot.id&&f.status==='settled')) continue;
     const conflict=conflicts.find(item=>item.slot===slot.id);
     if(conflict){
