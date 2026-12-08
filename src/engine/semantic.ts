@@ -112,12 +112,12 @@ function pad2(n: number): string {
 
 function extractDeliverables(tokens: Token[], pack: Pack): SemanticHit[] {
   const hits: SemanticHit[] = [];
-  const headWords = new Set(['website', 'site', 'webpage', 'web-page', 'portal', ...(pack.id === 'general' ? ['app', 'application', 'video', 'campaign', 'report', 'dashboard', 'branding', 'brand', 'event', 'workshop'] : [])]);
+  const headWords = new Set(['website', 'site', 'webpage', 'web-page', 'portal', ...(pack.id === 'general' ? ['app', 'application', 'video', 'campaign', 'report', 'dashboard', 'branding', 'brand', 'event', 'workshop', 'package', 'production', 'engagement', 'audit', 'prototype', 'planning'] : [])]);
   const twoWordHeads = [
     ['web', 'app'],
     ['web', 'application'],
     ['landing', 'page'],
-    ...(pack.id === 'general' ? [['mobile', 'app'], ['brand', 'identity'], ['analytics', 'dashboard'], ['consulting', 'engagement']] : []),
+    ...(pack.id === 'general' ? [['mobile', 'app'], ['mobile', 'application'], ['brand', 'identity'], ['branding', 'package'], ['video', 'production'], ['analytics', 'dashboard'], ['analytics', 'project'], ['data', 'project'], ['consulting', 'engagement'], ['event', 'planning'], ['research', 'report'], ['marketing', 'campaign'], ['training', 'workshop'], ['product', 'design']] : []),
   ];
   const styleWords = new Set(
     pack.rules.filter(r => r.status === 'warning').flatMap(r => [

@@ -1,7 +1,7 @@
 {
-  "dataset": "held-out-synthetic-eval",
+  "dataset": "additional-synthetic-evaluation",
   "version": "1.0.0",
-  "note": "Held-out synthetic evaluation fixtures; not tuned against rules and not real-world client data.",
+  "note": "Additional synthetic evaluation fixtures authored for multi-domain regression testing; not unseen customer data and not real-world accuracy proof.",
   "fixtures": [
     {
       "id": "HO-01",

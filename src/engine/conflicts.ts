@@ -1,4 +1,4 @@
-import type { Conflict, Diagnostic, Pack } from '../contract/schemas';
+import type { Conflict, Diagnostic, Pack, SourceRecord } from '../contract/schemas';
 import { words } from './text';
 
 const monthNumber: Record<string, string> = {
@@ -49,7 +49,17 @@ export function canonicalComparisonKey(pack: Pack, diagnostic: Diagnostic): stri
   return `${diagnostic.slot}:${diagnostic.quote.text.trim().toLocaleLowerCase('en-US').replace(/\s+/g, ' ')}`;
 }
 
-export function detectConflicts(pack: Pack, diagnostics: Diagnostic[]): Conflict[] {
+export function detectConflicts(pack: Pack, diagnostics: Diagnostic[], sources?: readonly SourceRecord[]): Conflict[] {
+  const sourceMap = sources ? new Map(sources.map(s => [s.id, s])) : undefined;
+  const mapEvidence = (item: Diagnostic) => {
+    const src = item.sourceId ? sourceMap?.get(item.sourceId) : undefined;
+    return {
+      diagnosticId: item.id,
+      ...(item.sourceId ? { sourceId: item.sourceId } : {}),
+      ...(src ? { sourceRole: src.role, ...(src.filename ? { filename: src.filename } : {}) } : {}),
+      quote: item.quote!,
+    };
+  };
   const requiredSlots = new Set(pack.slots.filter(slot => !slot.advisory).map(slot => slot.id));
   const positiveRules = new Set(pack.rules.filter(rule => rule.status === 'ok').map(rule => rule.id));
   const additiveRules = new Set(pack.rules.filter(rule => rule.pattern?.type === 'list').map(rule => rule.id));
@@ -71,8 +81,8 @@ export function detectConflicts(pack: Pack, diagnostics: Diagnostic[]): Conflict
       id: `conflict:${slot}`,
       slot,
       evidence: [...evidence]
-        .sort((a, b) => a.quote!.start - b.quote!.start || a.id.localeCompare(b.id))
-        .map(item => ({ diagnosticId: item.id, quote: item.quote! })),
+        .sort((a, b) => a.quote!.start - b.quote!.start || (a.sourceId ?? '').localeCompare(b.sourceId ?? '') || a.id.localeCompare(b.id))
+        .map(mapEvidence),
     }];
   });
 
@@ -89,8 +99,8 @@ export function detectConflicts(pack: Pack, diagnostics: Diagnostic[]): Conflict
           id: 'conflict:features',
           slot: 'features',
           evidence: [pos, neg]
-            .sort((a, b) => a.quote!.start - b.quote!.start)
-            .map(item => ({ diagnosticId: item.id, quote: item.quote! })),
+            .sort((a, b) => a.quote!.start - b.quote!.start || (a.sourceId ?? '').localeCompare(b.sourceId ?? ''))
+            .map(mapEvidence),
         });
         break;
       }

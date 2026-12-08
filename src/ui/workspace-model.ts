@@ -1,14 +1,14 @@
 import {z} from 'zod';
 import {QuoteSchema,type Analysis,type PatchOutput,type Diagnostic} from '../contract/schemas';
 import {tryAssertEvidence} from '../engine/evidence-guard';
-export const slotLabels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
+export const slotLabels:Record<string,string>={deliverable:'Deliverable',audience:'Audience / recipient',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 export type ReviewFilter='all'|Diagnostic['status'];
 export const matchesFilter=(finding:Diagnostic,filter:ReviewFilter):boolean=>filter==='all'||finding.status===filter;
 export function verifiedFieldEvidence(analysis:Analysis,slot:string,ids:string[]):Diagnostic[]{
  const src={id:'src:active',text:analysis.source,eligibility:'accepted' as const};
  return analysis.diagnostics.filter(d=>ids.includes(d.id)&&d.slot===slot&&d.status==='ok'&&d.quote&&Boolean(tryAssertEvidence(src,{sourceId:src.id,quote:d.quote})));
 }
-const ConflictFeedSchema=z.array(z.strictObject({id:z.string().min(1),slot:z.string().min(1),evidence:z.array(z.strictObject({diagnosticId:z.string().min(1),quote:QuoteSchema})).min(2)}));
+const ConflictFeedSchema=z.array(z.strictObject({id:z.string().min(1),slot:z.string().min(1),evidence:z.array(z.strictObject({diagnosticId:z.string().min(1),sourceId:z.string().min(1).optional(),sourceRole:z.enum(['request','attachment','reply']).optional(),filename:z.string().optional(),quote:QuoteSchema})).min(2)}));
 export type UIConflict=z.infer<typeof ConflictFeedSchema>[number];
 export interface ConflictFeed {state:'unavailable'|'invalid'|'available';conflicts:UIConflict[]}
 /** Display adapter only: never derives conflicts, picks a winner, or modifies readiness. */

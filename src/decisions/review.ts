@@ -26,14 +26,19 @@ function isRecordValidForConflict(
 ): boolean {
   if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote) return false;
   if (record.slot !== conflict.slot) return false;
-  if (!tryAssertEvidence({ id: 'src:active', text: analysis.source, eligibility: 'accepted' }, { sourceId: 'src:active', quote: record.quote })) {
+  const diagnostic = analysis.diagnostics.find(item => item.id === record.selectedDiagnosticId);
+  const srcId = record.sourceId ?? diagnostic?.sourceId;
+  const matchedSource = srcId ? analysis.sources?.find(s => s.id === srcId) : undefined;
+  const checkSource = matchedSource
+    ? { id: matchedSource.id, text: matchedSource.text, eligibility: matchedSource.eligibility }
+    : { id: 'src:active', text: analysis.source, eligibility: 'accepted' as const };
+  if (!tryAssertEvidence(checkSource, { sourceId: checkSource.id, quote: record.quote })) {
     return false;
   }
   const evidenceMatch = conflict.evidence.some(
     item => item.diagnosticId === record.selectedDiagnosticId && quotesMatch(item.quote, record.quote!),
   );
   if (!evidenceMatch) return false;
-  const diagnostic = analysis.diagnostics.find(item => item.id === record.selectedDiagnosticId);
   return Boolean(
     diagnostic?.quote &&
       diagnostic.slot === conflict.slot &&

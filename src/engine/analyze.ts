@@ -1,7 +1,7 @@
 import website from '../../packs/website.json';
 import general from '../../packs/general.json';
 import { PackSchema } from '../contract/schemas';
-import type { Analysis, AnalyzeOptions, Diagnostic, Pack } from '../contract/schemas';
+import type { Analysis, AnalyzeOptions, Diagnostic, Pack, SourceRecord } from '../contract/schemas';
 import { compile } from '../compiler/compile';
 import { verifiedDiagnostics } from './verify';
 import { detectConflicts } from './conflicts';
@@ -237,5 +237,73 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
     completenessScore: computeCompletenessScore(pack, brief),
     blockers,
     gate: blockers.length ? 'BLOCKED' : 'READY',
+  };
+}
+
+export function analyzeSources(sources: readonly SourceRecord[], options: AnalyzeOptions = {}): Analysis {
+  const accepted = [...sources]
+    .filter(s => s.eligibility === 'accepted')
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const primaryRequest = sources.find(s => s.role === 'request' && s.eligibility === 'accepted') ?? accepted[0];
+  const combinedForPack = accepted.map(s => s.text).join('\n');
+  const pack = loadPack(options.pack ?? selectPackId(combinedForPack));
+
+  const perSourceDiagnostics: Diagnostic[] = [];
+  const ignored: Span[] = [];
+  for (const src of accepted) {
+    const single = analyze(src.text, { ...options, pack: pack.id });
+    for (const d of single.diagnostics) {
+      if (!d.quote) continue;
+      perSourceDiagnostics.push({
+        ...d,
+        id: `${src.id}:${d.id}`,
+        sourceId: src.id,
+      });
+    }
+    if (src.id === primaryRequest?.id) ignored.push(...single.ignored);
+  }
+
+  for (const slot of pack.slots.filter(s => !s.advisory)) {
+    if (perSourceDiagnostics.some(d => d.slot === slot.id && d.ruleId !== 'BR-203' && d.ruleId !== 'BR-401' && d.ruleId !== 'BR-402')) continue;
+    const rule = fallbackRule(pack, slot.id);
+    if (!rule) continue;
+    perSourceDiagnostics.push({
+      id: id(rule.id),
+      ruleId: rule.id,
+      slot: slot.id,
+      status: 'error',
+      trace: [`No explicit source match settles ${slot.label}`, `Pack decision ${slot.id}; unresolved field is "To be confirmed"`],
+      dependencies: rule.dependsOn ?? [],
+    });
+  }
+
+  perSourceDiagnostics.sort((a, b) => a.ruleId.localeCompare(b.ruleId) || (a.sourceId ?? '').localeCompare(b.sourceId ?? '') || (a.quote?.start ?? Infinity) - (b.quote?.start ?? Infinity));
+  const conflicts = detectConflicts(pack, perSourceDiagnostics, accepted);
+  const brief = compile(pack, perSourceDiagnostics, conflicts, accepted);
+  const settled = brief.fields.filter(f => f.status === 'settled').length;
+  const total = brief.fields.length;
+  const conflictedSlots = new Set(conflicts.map(conflict => conflict.slot));
+  const blockers = [
+    ...brief.fields.filter(f => f.status === 'unresolved' && !conflictedSlots.has(f.slot)).map(f => f.slot),
+    ...conflicts.map(conflict => conflict.id),
+    ...perSourceDiagnostics.filter(d => d.ruleId === 'BR-000' && !d.readByYou).map(d => d.id),
+  ];
+
+  return {
+    source: primaryRequest?.text ?? '',
+    packId: pack.id,
+    packVersion: pack.version,
+    ...(options.declaredProjectType ? { declaredProjectType: options.declaredProjectType } : {}),
+    diagnostics: perSourceDiagnostics,
+    ignored,
+    conflicts,
+    brief,
+    questions: rank(pack, perSourceDiagnostics, brief, conflicts),
+    settled,
+    total,
+    completenessScore: computeCompletenessScore(pack, brief),
+    blockers,
+    gate: blockers.length ? 'BLOCKED' : 'READY',
+    sources: [...sources],
   };
 }

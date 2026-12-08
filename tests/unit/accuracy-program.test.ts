@@ -1,12 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import heldout from '../fixtures/eval-heldout.json';
+import additionalEval from '../fixtures/eval-additional-synthetic.json';
 import { analyze } from '../../src/engine/analyze';
 
 function safeDiv(num: number, den: number): number | 'N/A' {
   return den === 0 ? 'N/A' : Number((num / den).toFixed(4));
 }
 
-describe('defensible held-out synthetic evaluation program', () => {
+describe('additional synthetic evaluation program', () => {
   it('computes slot-level precision/recall, false-confirmation rate, pack accuracy, and zero-denominator-safe metrics', () => {
     let confirmedTp = 0, confirmedFp = 0, confirmedFn = 0;
     let missingTp = 0, missingFp = 0, missingFn = 0;
@@ -16,7 +17,7 @@ describe('defensible held-out synthetic evaluation program', () => {
     const perDomain: Record<string, { total: number; packCorrect: number }> = {};
     const errors: Array<{ id: string; issue: string }> = [];
 
-    for (const fx of heldout.fixtures) {
+    for (const fx of additionalEval.fixtures) {
       const res = analyze(fx.source);
       perDomain[fx.domain] ??= { total: 0, packCorrect: 0 };
       perDomain[fx.domain]!.total++;
@@ -65,10 +66,10 @@ describe('defensible held-out synthetic evaluation program', () => {
     }
 
     const report = {
-      dataset: 'synthetic-heldout',
+      dataset: 'additional-synthetic-evaluation',
       realWorldStatus: 'not yet established',
-      fixtureCount: heldout.fixtures.length,
-      packAccuracy: safeDiv(packCorrect, heldout.fixtures.length),
+      fixtureCount: additionalEval.fixtures.length,
+      packAccuracy: safeDiv(packCorrect, additionalEval.fixtures.length),
       confirmedPrecision: safeDiv(confirmedTp, confirmedTp + confirmedFp),
       confirmedRecall: safeDiv(confirmedTp, confirmedTp + confirmedFn),
       falseConfirmationRate: safeDiv(confirmedFp, confirmedTp + confirmedFp),
@@ -81,12 +82,22 @@ describe('defensible held-out synthetic evaluation program', () => {
       errors,
     };
 
-    console.info('HELDOUT_SYNTHETIC_REPORT:', JSON.stringify(report));
+    console.info('ADDITIONAL_SYNTHETIC_REPORT:', JSON.stringify(report));
     expect(report.quoteVerificationAccuracy).toBe(1);
     expect(report.packAccuracy).toBe(1);
     expect(report.falseConfirmationRate).toBe(0);
     expect(report.conflictPrecision).toBe(1);
     expect(report.conflictRecall).toBe(1);
     expect(safeDiv(0, 0)).toBe('N/A');
+  });
+
+  it('prevents README and public copy from claiming synthetic fixtures are independent held-out or real-world evaluation', () => {
+    const readme = readFileSync('README.md', 'utf8');
+    const story = readFileSync('src/components/story.tsx', 'utf8');
+    const publicContent = readFileSync('src/ui/public-content.ts', 'utf8');
+    for (const doc of [readme, story, publicContent]) {
+      expect(doc).not.toMatch(/held-out|unseen customer|real-world accuracy is \d/i);
+    }
+    expect(readme).toContain('Measured on synthetic regression fixtures; real-world accuracy has not yet been established.');
   });
 });
