@@ -19,7 +19,7 @@ export function mountPublicSite():()=>void{
  const skip=get<HTMLAnchorElement>('.skip');
  const footer=node('footer','new-footer');footer.setAttribute('aria-label','Site footer');
  const intro=node('div','footer-intro');intro.append(link('BriefReady','/'),node('p','','Clarity is a good place to start.'),node('span','new-kicker','Keep the words. Question the assumptions.'));
- const product=node('nav','footer-links');product.setAttribute('aria-label','Explore');product.append(node('span','new-kicker','EXPLORE'),link('The process','/#story'),link('Get Started','/start'),link('Workspace','/workspace'),link('Help','/help'));
+ const product=node('nav','footer-links');product.setAttribute('aria-label','Explore');product.append(node('span','new-kicker','EXPLORE'),link('The process','/#story'),link('Get Started ↗','/start'),link('Workspace','/workspace'),link('Help','/help'));
  const policies=node('nav','footer-links');policies.setAttribute('aria-label','About and limitations');policies.append(node('span','new-kicker','GOOD TO KNOW'),link('About','/about'),link('Privacy','/privacy'),link('Usage & limitations','/terms'));
  const notices=node('a','','Third-party notices (opens in new tab)');notices.href='/THIRD-PARTY-NOTICES.txt';notices.target='_blank';notices.rel='noreferrer';policies.append(notices);
  const bottom=node('div','footer-bottom');bottom.append(node('span','','Evaluation-stage core · local rules · no cloud saving'));footer.append(intro,product,policies,bottom);app.append(footer);

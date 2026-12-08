@@ -69,13 +69,15 @@ body[data-build=core] .cm-editor,
 body[data-build=core] .position-button{font-family:var(--font-mono)}
 body[data-build=core] .topbar{justify-content:space-between;gap:14px}
 body[data-build=core] .new-nav-host{flex:0 1 auto;margin-left:auto}
-body[data-build=core] .topbar [data-motion-toggle]{min-height:44px;padding:8px 14px;border:1px solid var(--wine);border-radius:var(--r-pill);background:transparent;color:var(--wine);font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer}
-body[data-build=core] .topbar [data-motion-toggle]:hover:not(:disabled){background:var(--pink)}
+body[data-build=core] .topbar [data-motion-toggle]{min-height:44px;padding:6px 8px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);font-size:12px;font-weight:500;text-decoration:underline;text-underline-offset:4px;white-space:nowrap;cursor:pointer}
+body[data-build=core] .topbar [data-motion-toggle]:hover:not(:disabled){color:var(--wine);background:transparent}
 body[data-build=core] .topbar [data-motion-toggle]:disabled{opacity:.7;cursor:default}
-@media(max-width:680px){body[data-build=core] .topbar{flex-wrap:wrap;gap:8px}body[data-build=core] .new-nav-host{margin-left:0}body[data-build=core] .topbar [data-motion-toggle]{font-size:12px;padding:8px 11px;min-height:40px}}
+@media(max-width:680px){body[data-build=core] .topbar{flex-wrap:wrap;gap:8px}body[data-build=core] .new-nav-host{margin-left:0}body[data-build=core] .topbar [data-motion-toggle]{font-size:12px;padding:6px 8px;min-height:40px}}
 body[data-build=core] .new-hero{min-height:auto;padding-top:40px}
 body[data-build=core] .hero-editorial{padding-bottom:32px}
 body[data-build=core] .art-index{padding-bottom:24px}
+body[data-build=core] .hero-bottom{justify-content:center;gap:32px}
+body[data-build=core] .story-navigation button[aria-selected=true]{border-left:4px solid var(--wine);border-bottom:1px solid var(--line);background:var(--pear);color:var(--wine);font-weight:750;padding-left:14px}
 body[data-build=core] .scene-caption,
 body[data-build=core] .hero-bottom,
 body[data-build=core] .hero-bottom a,
@@ -89,7 +91,7 @@ body[data-build=core] .hero-bottom a{font-weight:700;text-decoration:underline;t
 /* Cinematic revision — layout and motion belong to the website, not the editor. */
 body[data-build=core] .topbar .br-logo:after{content:none}
 body[data-build=core] .topbar .br-logo{display:flex;align-items:center;gap:10px}
-body[data-build=core] .topbar .br-logo .brand-word{font:750 22px/1.2 "BriefReady Sans",Arial,sans-serif;letter-spacing:-1.1px;color:var(--violet)}
+body[data-build=core] .topbar .br-logo .brand-word{font:750 22px/1.2 var(--font-sans);letter-spacing:-1.1px;color:var(--violet)}
 body[data-build=core] .topbar .br-logo:hover span{animation:none}
 body[data-build=core] .br-specular{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:20px;text-decoration:none;line-height:1.5;cursor:pointer;isolation:isolate}
 body[data-build=core] .br-specular[aria-disabled=true]{opacity:.5;cursor:not-allowed}
