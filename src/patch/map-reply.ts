@@ -33,6 +33,10 @@ export function mapReply(before: Analysis, after: Analysis, replyStart: number):
     const unresolved = [...unresolvedBySlot.entries()].map(([slot, value]) => ({ slot, ...value })).sort((a, b) => a.slot.localeCompare(b.slot));
     return {
       status: 'mapped',
+      confidence: unresolved.length ? 'candidate' : 'exact',
+      reason: unresolved.length
+        ? 'Explicit reply wording matched open question(s); ambiguous or conflicting portion remains unresolved.'
+        : 'Explicit verified reply wording matched open question(s).',
       mappings: [...confirmedBySlot.entries()]
         .map(([slot, diagnostics]) => ({
           slot,
@@ -49,10 +53,17 @@ export function mapReply(before: Analysis, after: Analysis, replyStart: number):
     const startById = new Map(after.diagnostics.map(diagnostic => [diagnostic.id, diagnostic.quote?.start ?? Number.MAX_SAFE_INTEGER]));
     return {
       status: 'ambiguous',
+      confidence: 'needs_choice',
+      reason: 'Ambiguous or competing reply wording points to open question(s); explicit user choice required.',
       candidateSlots: unresolved.map(([slot]) => slot),
       diagnosticIds: [...new Set(unresolved.flatMap(([, value]) => value.diagnosticIds))].sort((a, b) => (startById.get(a) ?? 0) - (startById.get(b) ?? 0) || a.localeCompare(b)),
     };
   }
 
-  return { status: 'unmapped', diagnosticIds: replyDiagnostics.map(diagnostic => diagnostic.id) };
+  return {
+    status: 'unmapped',
+    confidence: 'unmapped',
+    reason: 'No explicit answer matched an open question (acknowledgement, pronoun, or unrecognised wording).',
+    diagnosticIds: replyDiagnostics.map(diagnostic => diagnostic.id),
+  };
 }

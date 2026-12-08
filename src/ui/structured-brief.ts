@@ -1,5 +1,5 @@
 import type {Analysis,DecisionRecord,ExtractionProvenance} from '../contract/schemas';
-import {findPdfPagesForSpan} from '../contract/schemas';
+import {tryAssertEvidence} from '../engine/evidence-guard';
 import type {SessionRevision} from '../history/session-history';
 import {get,node} from './dom';
 import {formatReviewedMarkdown,formatReviewedText,type ReviewedDraftSnapshot} from './exports';
@@ -9,9 +9,12 @@ interface Draft {source:string;fields:DraftField[];items:ChecklistItem[];freefor
 let cached:Draft|undefined;
 export function clearStructuredDraft():void{cached=undefined;}
 export function sourceChip(analysis:Analysis,id:string,select:(start:number,end:number)=>void,provenance?:ExtractionProvenance,manual=false):HTMLButtonElement|undefined{
- const d=analysis.diagnostics.find(d=>d.id===id);if(!d?.quote||analysis.source.slice(d.quote.start,d.quote.end)!==d.quote.text)return;
- const q=d.quote,pages=provenance?.format==='pdf'&&provenance.pdf?findPdfPagesForSpan(q,provenance.pdf.pages):[];
- const title=`${manual?'Original source':'Source'} [${q.start}, ${q.end})${pages.length?' · PDF p. '+pages.join(', '):''}`;
+ const d=analysis.diagnostics.find(d=>d.id===id);
+ if(!d?.quote)return;
+ const verified=tryAssertEvidence({id:'src:active',text:analysis.source,eligibility:'accepted',...(provenance?.format==='pdf'&&provenance.pdf?{pages:provenance.pdf.pages}:{})},{sourceId:'src:active',quote:d.quote});
+ if(!verified)return;
+ const q=verified.quote,pages=verified.pages??[];
+ const title=`${manual?'Original source':'Source'} [${q.start}, ${q.end}) · line ${verified.line}${pages.length?' · PDF p. '+pages.join(', '):''}`;
  const chip=node('button','provenance-chip',`${title}: ${q.text}`);chip.type='button';chip.setAttribute('aria-label',`${title}: ${q.text}${manual?'; does not verify your edits':''}`);chip.addEventListener('click',()=>select(q.start,q.end));return chip;
 }
 export function renderStructuredBrief(

@@ -26,6 +26,11 @@ export const DecisionRecordSchema = z.strictObject({
   slot: Id,
   selectedDiagnosticId: Id.optional(),
   quote: QuoteSchema.optional(),
+  sourceId: Id.optional(),
+  rationale: z.string().max(1000).optional(),
+  decidedBy: z.string().min(1).optional(),
+  timestamp: z.string().min(1).optional(),
+  chosenQuoteRef: z.strictObject({ sourceId: Id, quote: QuoteSchema }).optional(),
   revision: z.number().int().positive(),
   previousId: Id.optional(),
   status: z.enum(['selected', 'cleared']),
@@ -97,9 +102,10 @@ export const QuestionSchema = z.strictObject({
   weight: z.union([z.literal(1), z.literal(2), z.literal(3)]), dependents: Count, priority: Count,
 }).refine(q => q.priority === 10 * q.severity + 3 * q.weight + 2 * q.dependents, { path: ['priority'], message: 'Priority must equal 10*S + 3*T + 2*D' });
 
-const SourceText = z.string().max(20000, 'Keep the complete request within 20,000 characters.').refine(text => text.trim().length > 0, 'Paste a project request first.');
+const SourceText = z.string().max(50000, 'Keep the complete request within 50,000 characters.').refine(text => text.trim().length > 0, 'Paste a project request first.');
 export const AnalyzeOptionsSchema = z.strictObject({
   pack: z.enum(['website', 'general']).optional(),
+  declaredProjectType: z.enum(['auto', 'website', 'general']).optional(),
   declaredContentOwner: z.boolean().optional(),
   referenceDate: z.iso.date().optional(),
 });
@@ -189,17 +195,8 @@ function validateAnalysisInvariants(
     ctx.addIssue({ code: 'custom', path: gatePath, message: 'Gate must agree with blocker list' });
 }
 
-export const AnalysisSchema = z.strictObject({
-  source: SourceText, packId: z.enum(['website', 'general']), diagnostics: z.array(DiagnosticSchema),
-  ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
-  settled: Count, total: z.number().int().positive(),
-  blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
-  decisionHistory: z.array(DecisionRecordSchema).optional(),
-}).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
-
-export const ExtractionFormatSchema = z.enum(['txt', 'md', 'docx', 'pdf']);
-export const ExtractionMethodSchema = z.enum(['utf8-text', 'mammoth-raw-text', 'pdfjs-text']);
-export const ExtractionTrustSchema = z.enum(['text-layer', 'ocr-unverified']);
+export const SourceEligibilitySchema = z.enum(['pending_review', 'accepted', 'rejected', 'needs_review']);
+export const SourceRoleSchema = z.enum(['request', 'attachment', 'reply']);
 
 export const PdfPageSpanSchema = z.strictObject({
   page: z.number().int().positive(),
@@ -210,6 +207,33 @@ export const PdfPageSpanSchema = z.strictObject({
   message: 'PDF page end offset must be >= start offset',
   path: ['end'],
 });
+
+export const SourceRecordSchema = z.strictObject({
+  id: Id,
+  role: SourceRoleSchema,
+  filename: z.string().min(1).optional(),
+  format: z.enum(['typed', 'txt', 'md', 'docx', 'pdf']),
+  eligibility: SourceEligibilitySchema,
+  text: z.string(),
+  revisionIntroduced: z.number().int().positive(),
+  pages: z.array(PdfPageSpanSchema).optional(),
+});
+
+export const AnalysisSchema = z.strictObject({
+  source: SourceText, packId: z.enum(['website', 'general']), packVersion: z.string().min(1).optional(),
+  declaredProjectType: z.enum(['auto', 'website', 'general']).optional(),
+  sources: z.array(SourceRecordSchema).optional(),
+  diagnostics: z.array(DiagnosticSchema),
+  ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
+  settled: Count, total: z.number().int().positive(),
+  completenessScore: z.number().min(0).max(100).optional(),
+  blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
+  decisionHistory: z.array(DecisionRecordSchema).optional(),
+}).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
+
+export const ExtractionFormatSchema = z.enum(['txt', 'md', 'docx', 'pdf']);
+export const ExtractionMethodSchema = z.enum(['utf8-text', 'mammoth-raw-text', 'pdfjs-text']);
+export const ExtractionTrustSchema = z.enum(['text-layer', 'ocr-unverified']);
 
 export type PdfPageSpan = z.infer<typeof PdfPageSpanSchema>;
 
@@ -317,6 +341,10 @@ export const ReadinessSchema = z.strictObject({
 export const JsonExportSchema = z.strictObject({
   schemaVersion: z.literal('1.2.0'),
   packId: z.enum(['website', 'general']),
+  packVersion: z.string().min(1).optional(),
+  declaredProjectType: z.enum(['auto', 'website', 'general']).optional(),
+  completenessScore: z.number().min(0).max(100).optional(),
+  sources: z.array(SourceRecordSchema).optional(),
   source: SourceText,
   readiness: ReadinessSchema,
   blockers: z.array(Id),
@@ -424,14 +452,14 @@ export const JsonExportSchema = z.strictObject({
   }
 });
 export const ReviewInputSchema = z.strictObject({
-  source: SourceText, options: AnalyzeOptionsSchema.default({}), readByYouIds: z.array(Id).max(20000).default([]),
+  source: SourceText, options: AnalyzeOptionsSchema.default({}), readByYouIds: z.array(Id).max(50000).default([]),
 });
 export const PatchInputSchema = z.strictObject({
   source: SourceText,
-  reply: z.string().max(20000).refine(text => text.trim().length > 0, 'Paste the client reply first.'),
+  reply: z.string().max(50000).refine(text => text.trim().length > 0, 'Paste the client reply first.'),
   options: AnalyzeOptionsSchema.default({}), replyAuthor: z.literal('client'),
-  declareReplyContentOwner: z.boolean().default(false), readByYouIds: z.array(Id).max(20000).default([]),
-}).refine(input => input.source.length + 1 + input.reply.length <= 20000, { path: ['reply'], message: 'The request plus line break and reply must stay within 20,000 characters.' });
+  declareReplyContentOwner: z.boolean().default(false), readByYouIds: z.array(Id).max(50000).default([]),
+}).refine(input => input.source.length + 1 + input.reply.length <= 50000, { path: ['reply'], message: 'The request plus line break and reply must stay within 50,000 characters.' });
 export const FieldChangeSchema = z.strictObject({
   slot: Id, before: FieldSchema, after: FieldSchema, reason: z.string().min(1),
 });
@@ -446,13 +474,30 @@ const UnresolvedReplyMappingSchema = z.strictObject({
   reason: z.enum(['ambiguous', 'conflict']),
 });
 export const ReplyMappingSchema = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('mapped'), mappings: z.array(ReplyQuestionMappingSchema).min(1), unresolved: z.array(UnresolvedReplyMappingSchema).min(1).optional() }),
-  z.strictObject({ status: z.literal('ambiguous'), candidateSlots: z.array(Id).min(1), diagnosticIds: z.array(Id).min(1) }),
-  z.strictObject({ status: z.literal('unmapped'), diagnosticIds: z.array(Id) }),
+  z.strictObject({
+    status: z.literal('mapped'),
+    confidence: z.enum(['exact', 'candidate', 'needs_choice', 'unmapped']).optional(),
+    reason: z.string().min(1).optional(),
+    mappings: z.array(ReplyQuestionMappingSchema).min(1),
+    unresolved: z.array(UnresolvedReplyMappingSchema).min(1).optional(),
+  }),
+  z.strictObject({
+    status: z.literal('ambiguous'),
+    confidence: z.enum(['exact', 'candidate', 'needs_choice', 'unmapped']).optional(),
+    reason: z.string().min(1).optional(),
+    candidateSlots: z.array(Id).min(1),
+    diagnosticIds: z.array(Id).min(1),
+  }),
+  z.strictObject({
+    status: z.literal('unmapped'),
+    confidence: z.enum(['exact', 'candidate', 'needs_choice', 'unmapped']).optional(),
+    reason: z.string().min(1).optional(),
+    diagnosticIds: z.array(Id),
+  }),
 ]);
 
 export const PatchResultSchema = z.strictObject({
-  source: z.string().max(20000), brief: BriefSchema, added: z.array(Id), removed: z.array(Id), changed: z.array(Id),
+  source: z.string().max(50000), brief: BriefSchema, added: z.array(Id), removed: z.array(Id), changed: z.array(Id),
   explanations: z.array(z.strictObject({ diagnosticId: Id, reason: z.string().min(1) })),
   beforeSettled: Count, afterSettled: Count, total: z.number().int().positive(),
   gate: z.enum(['READY', 'BLOCKED']), blockers: z.array(Id),
@@ -481,7 +526,7 @@ export const ExtractionResultSchema = z.strictObject({
   humanReviewed: z.boolean(),
   metadata: z.strictObject({
     byteLength: Count,
-    characterCount: z.number().int().positive().max(20000),
+    characterCount: z.number().int().positive().max(50000),
     bomStripped: z.boolean(),
     lineEndings: z.enum(['lf', 'crlf', 'cr', 'mixed', 'none']),
     pageCount: z.number().int().positive().max(100).optional(),
@@ -544,6 +589,9 @@ export type Question = z.infer<typeof QuestionSchema>;
 export type PatchResult = z.infer<typeof PatchResultSchema>;
 export type JsonExport = z.infer<typeof JsonExportSchema>;
 export type ExtractionFormat = z.infer<typeof ExtractionFormatSchema>;
+export type SourceEligibility = z.infer<typeof SourceEligibilitySchema>;
+export type SourceRole = z.infer<typeof SourceRoleSchema>;
+export type SourceRecord = z.infer<typeof SourceRecordSchema>;
 export type ExtractionResult = z.infer<typeof ExtractionResultSchema>;
 export type PdfSourceMetadata = z.infer<typeof PdfSourceMetadataSchema>;
 export type ExtractionProvenance = z.infer<typeof ExtractionProvenanceSchema>;

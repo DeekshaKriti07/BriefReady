@@ -5,6 +5,7 @@ import {
   JsonExportSchema,
 } from '../contract/schemas';
 import type { Analysis, DecisionRecord, ExtractionProvenance, JsonExport } from '../contract/schemas';
+import { tryAssertEvidence } from '../engine/evidence-guard';
 import type { SessionRevision } from '../history/session-history';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated'};
 export interface ReviewedDraftSnapshot {
@@ -27,10 +28,12 @@ function formatReviewedSections(
  blockerLines:string[];
  conflictLines:string[];
  revisionLines:string[];
+ sourceLines:string[];
 }{
  const byId=new Map(r.diagnostics.map(d=>[d.id,d]));
  const gateText=r.gate==='READY'?'READY FOR REVIEW':'BLOCKED';
- const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled`;
+ const scoreText=r.completenessScore!==undefined?` · completenessScore: ${r.completenessScore}/100 (verified required weight / total required weight × 100)`:'';
+ const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled${scoreText}`;
  const limitationLine='Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.';
  const draftBySlot=new Map((draft?.fields??[]).map(f=>[f.slot,f]));
  const briefLines=r.brief.fields.map(f=>{
@@ -40,8 +43,10 @@ function formatReviewedSections(
    return `${label}: ${manual.value.trim()||'To be confirmed'} [Filled by you — not verified evidence]`;
   }
   if(f.status==='settled'){
-   const quotes=f.evidenceIds.map(id=>byId.get(id)?.quote).filter((q):q is NonNullable<typeof q>=>Boolean(q));
-   const loc=quotes.map(q=>`“${q.text}” [${q.start}, ${q.end})`).join(', ');
+   const src={id:'src:active',text:r.source,eligibility:'accepted' as const};
+   const verified=f.evidenceIds.map(id=>byId.get(id)?.quote).filter((q):q is NonNullable<typeof q>=>Boolean(q&&tryAssertEvidence(src,{sourceId:src.id,quote:q})));
+   if(!verified.length)return `${label}: To be confirmed`;
+   const loc=verified.map(q=>`“${q.text}” [${q.start}, ${q.end})`).join(', ');
    return `${label}: ${f.value} [Verified${loc?`: ${loc}`:''}]`;
   }
   return `${label}: To be confirmed`;
@@ -68,7 +73,8 @@ function formatReviewedSections(
   }
  }
  const revisionLines=revisions.length?revisions.map(rev=>`v${rev.version} (${rev.kind}): ${rev.analysis.settled}/${rev.analysis.total} settled · ${rev.analysis.gate==='READY'?'READY FOR REVIEW':'BLOCKED'}`):[`v1 (analysis): ${r.settled}/${r.total} settled · ${gateText}`];
- return{statusLine,limitationLine,briefLines,freeformText:draft?.freeform,checklistLines,questionLines,blockerLines,conflictLines,revisionLines};
+ const sourceLines=(r.sources?.length?r.sources:[{id:'src:active',role:'request',format:'text',eligibility:'accepted'}]).map(src=>`${src.id} (${src.role}, ${src.format}) — ${src.eligibility}`);
+ return{statusLine,limitationLine,briefLines,freeformText:draft?.freeform,checklistLines,questionLines,blockerLines,conflictLines,revisionLines,sourceLines};
 }
 export function formatReviewedMarkdown(
  r:Analysis,
@@ -93,7 +99,9 @@ export function formatReviewedMarkdown(
   '## Conflict decisions and history',
   ...s.conflictLines.map(line=>line.startsWith('  ')?line:`- ${line}`),'',
   '## Revision summary',
-  ...s.revisionLines.map(line=>`- ${line}`),
+  ...s.revisionLines.map(line=>`- ${line}`),'',
+  '## Sources',
+  ...s.sourceLines.map(line=>`- ${line}`),
  ];
  return `${parts.join('\n')}\n`;
 }
@@ -120,7 +128,9 @@ export function formatReviewedText(
   'CONFLICT DECISIONS AND HISTORY',
   ...s.conflictLines,'',
   'REVISION SUMMARY',
-  ...s.revisionLines,
+  ...s.revisionLines,'',
+  'SOURCES',
+  ...s.sourceLines,
  ];
  return `${parts.join('\n')}\n`;
 }
@@ -162,6 +172,10 @@ export function buildJsonExport(
  return JsonExportSchema.parse({
   schemaVersion:'1.2.0',
   packId:validated.packId,
+  ...(validated.packVersion?{packVersion:validated.packVersion}:{}),
+  ...(validated.declaredProjectType?{declaredProjectType:validated.declaredProjectType}:{}),
+  ...(validated.completenessScore!==undefined?{completenessScore:validated.completenessScore}:{}),
+  ...(validated.sources?{sources:validated.sources}:{}),
   source:validated.source,
   readiness:{settled:validated.settled,total:validated.total,gate:validated.gate},
   blockers:validated.blockers,

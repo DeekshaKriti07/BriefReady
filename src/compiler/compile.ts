@@ -1,10 +1,15 @@
 import type { Brief, Conflict, Diagnostic, Pack } from '../contract/schemas';
+import { tryAssertEvidence, type EvidenceSource } from '../engine/evidence-guard';
 
-export function compile(pack:Pack, diagnostics:Diagnostic[], conflicts:Conflict[]=[]): Brief {
+export function compile(pack:Pack, diagnostics:Diagnostic[], conflicts:Conflict[]=[], source?:EvidenceSource): Brief {
   const conflicted = new Set(conflicts.map(conflict => conflict.slot));
   const fields: Brief['fields']=pack.slots.filter(s=>!s.advisory).map(slot=>{
     if (conflicted.has(slot.id)) return {slot:slot.id,status:'unresolved',value:'To be confirmed',evidenceIds:[]};
-    const evidence=diagnostics.filter(d=>d.slot===slot.id && d.status==='ok' && d.quote);
+    const evidence=diagnostics.filter(d=>{
+      if(d.slot!==slot.id || d.status!=='ok' || !d.quote) return false;
+      if(!source) return true;
+      return Boolean(tryAssertEvidence(source, { sourceId: source.id, quote: d.quote }));
+    });
     if (!evidence.length) return {slot:slot.id,status:'unresolved',value:'To be confirmed',evidenceIds:[]};
     return {slot:slot.id,status:'settled',value:evidence[0]!.quote!.text,evidenceIds:[evidence[0]!.id]};
   });

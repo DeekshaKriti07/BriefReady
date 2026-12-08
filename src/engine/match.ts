@@ -5,7 +5,7 @@ export type Rule = Pack['rules'][number];
 export interface Candidate { rule: Rule; start: number; end: number; tokenStart: number; tokenEnd: number; segment: Segment; tokens: Token[]; coverageStart?: number; featureCount?: number; relative?: boolean; alternative?: boolean; trace: string[] }
 
 function isNumber(token: Token | undefined): boolean {
-  return Boolean(token && /^\d+$/.test(token.lower));
+  return Boolean(token && /^\d+k?$/.test(token.lower));
 }
 function candidate(rule: Rule, segment: Segment, tokens: Token[], first: number, last: number): Candidate | undefined {
   const a = tokens[first]; const b = tokens[last];

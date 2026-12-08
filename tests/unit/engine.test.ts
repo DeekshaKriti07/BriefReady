@@ -124,8 +124,8 @@ describe('M1 engine mechanisms — synthetic unit inputs, not corpus', () => {
     for(const d of r.diagnostics){expect(d.trace.length).toBeGreaterThan(0);if(d.quote)expect(golden.slice(d.quote.start,d.quote.end)).toBe(d.quote.text);}
   });
   it('rejects too-long and empty inputs at the bridge boundary', () => {
-    expect(()=>validateInput('a'.repeat(20001))).toThrow('20,000');
+    expect(()=>validateInput('a'.repeat(50001))).toThrow('50,000');
     expect(()=>validateInput('   ')).toThrow('request');
-    expect(()=>validateInput('a'.repeat(20000))).not.toThrow();
+    expect(()=>validateInput('a'.repeat(50000))).not.toThrow();
   });
 });

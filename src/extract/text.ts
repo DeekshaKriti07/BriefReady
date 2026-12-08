@@ -52,7 +52,7 @@ export function assertExtractedTextWithinLimit(text: string, emptyMessage = 'Sel
   }
   if (text.length > MAX_INPUT) {
     throw new Error(
-      `Extracted text is ${text.length.toLocaleString('en-US')} characters, exceeding the 20,000-character limit. Shorten the file or paste an excerpt; nothing was loaded.`,
+      `Extracted text is ${text.length.toLocaleString('en-US')} characters, exceeding the ${MAX_INPUT.toLocaleString('en-US')}-character limit. Shorten the file or paste an excerpt; nothing was loaded.`,
     );
   }
 }

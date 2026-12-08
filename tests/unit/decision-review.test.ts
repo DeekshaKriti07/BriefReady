@@ -186,4 +186,28 @@ describe('reviewed conflict decisions and decision history', () => {
     expect(step2.analysis.blockers).toEqual([]);
     expect(step2.analysis.gate).toBe('READY');
   });
+
+  it('records sourceId, chosenQuoteRef, rationale, decidedBy, and deterministic timestamp without using time to pick winners', () => {
+    const base = analyze('website. 5 pages. 8 pages.');
+    const conflict = base.conflicts[0]!;
+    const fivePages = conflict.evidence.find(item => item.quote.text === '5 pages')!;
+    const result = reviewDecision(base, [], {
+      conflictId: conflict.id,
+      selectedDiagnosticId: fivePages.diagnosticId,
+      rationale: 'Client confirmed 5 pages in call',
+      decidedBy: 'Ashwin',
+      sourceId: 'src:request:1',
+      now: () => '2026-12-08T10:30:00.000Z',
+    });
+    expect(result.history[0]).toMatchObject({
+      sourceId: 'src:request:1',
+      rationale: 'Client confirmed 5 pages in call',
+      decidedBy: 'Ashwin',
+      timestamp: '2026-12-08T10:30:00.000Z',
+      chosenQuoteRef: {
+        sourceId: 'src:request:1',
+        quote: fivePages.quote,
+      },
+    });
+  });
 });

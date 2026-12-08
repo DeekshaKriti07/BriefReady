@@ -1,10 +1,15 @@
 import type { Analysis, Brief, Conflict, DecisionRecord } from '../contract/schemas';
-import { loadPack } from '../engine/analyze';
+import { computeCompletenessScore, loadPack } from '../engine/analyze';
+import { tryAssertEvidence } from '../engine/evidence-guard';
 import { rank } from '../questions/rank';
 
 export interface DecisionInput {
   conflictId: string;
   selectedDiagnosticId?: string;
+  rationale?: string;
+  decidedBy?: string;
+  sourceId?: string;
+  now?: () => string;
 }
 
 function quotesMatch(
@@ -21,7 +26,9 @@ function isRecordValidForConflict(
 ): boolean {
   if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote) return false;
   if (record.slot !== conflict.slot) return false;
-  if (analysis.source.slice(record.quote.start, record.quote.end) !== record.quote.text) return false;
+  if (!tryAssertEvidence({ id: 'src:active', text: analysis.source, eligibility: 'accepted' }, { sourceId: 'src:active', quote: record.quote })) {
+    return false;
+  }
   const evidenceMatch = conflict.evidence.some(
     item => item.diagnosticId === record.selectedDiagnosticId && quotesMatch(item.quote, record.quote!),
   );
@@ -111,6 +118,7 @@ export function applyDecisionHistory(
     questions,
     settled,
     total: brief.fields.length,
+    completenessScore: computeCompletenessScore(pack, brief),
     blockers,
     gate: blockers.length ? 'BLOCKED' : 'READY',
     ...(history.length ? { decisionHistory: [...history] } : {}),
@@ -138,6 +146,11 @@ export function reviewDecision(
   const revision = maxRevision + 1;
   const id = `${conflict.id}:rev-${revision}`;
 
+  const sourceId = input.sourceId ?? 'src:request:1';
+  const decidedBy = input.decidedBy?.trim() || 'user';
+  const timestamp = (input.now ?? (() => new Date().toISOString()))();
+  const rationale = input.rationale?.trim() ? input.rationale.trim() : undefined;
+
   let nextRecord: DecisionRecord;
   if (input.selectedDiagnosticId !== undefined) {
     const evidence = conflict.evidence.find(item => item.diagnosticId === input.selectedDiagnosticId);
@@ -150,6 +163,11 @@ export function reviewDecision(
       slot: conflict.slot,
       selectedDiagnosticId: evidence.diagnosticId,
       quote: { ...evidence.quote },
+      sourceId,
+      ...(rationale ? { rationale } : {}),
+      decidedBy,
+      timestamp,
+      chosenQuoteRef: { sourceId, quote: { ...evidence.quote } },
       revision,
       ...(previousForConflict ? { previousId: previousForConflict.id } : {}),
       status: 'selected',
@@ -160,6 +178,10 @@ export function reviewDecision(
       id,
       conflictId: conflict.id,
       slot: conflict.slot,
+      sourceId,
+      ...(rationale ? { rationale } : {}),
+      decidedBy,
+      timestamp,
       revision,
       ...(previousForConflict ? { previousId: previousForConflict.id } : {}),
       status: 'cleared',

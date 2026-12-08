@@ -15,6 +15,15 @@ import {selectPackId} from './select-pack';
 export type { Analysis, AnalyzeOptions } from '../contract/schemas';
 const packs={website:PackSchema.parse(website),general:PackSchema.parse(general)};
 export function loadPack(id:Pack['id']):Pack { return packs[id]; }
+export function computeCompletenessScore(pack:Pack,brief:Analysis['brief']):number{
+  const required=pack.slots.filter(s=>!s.advisory);
+  const totalWeight=required.reduce((sum,s)=>sum+s.weight,0);
+  if(totalWeight<=0)return 0;
+  const verifiedWeight=required
+    .filter(s=>brief.fields.some(f=>f.slot===s.id&&f.status==='settled'))
+    .reduce((sum,s)=>sum+s.weight,0);
+  return Math.round((verifiedWeight/totalWeight)*100);
+}
 function quote(source:string,start:number,end:number):Span{return {text:source.slice(start,end),start,end};}
 function id(ruleId:string,start?:number,end?:number):string{return `${ruleId}:${start??'missing'}:${end??''}`;}
 function fallbackRule(pack:Pack,slot:string){return pack.rules.find(r=>r.slot===slot&&r.status==='ok');}
@@ -55,7 +64,7 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
     let residue:Token[]=[];
     const flush=()=>{const first=residue[0],last=residue.at(-1);if(first&&last){const q=quote(source,first.start,last.end);diagnostics.push({id:id('BR-000',q.start,q.end),ruleId:'BR-000',status:'warning',quote:q,trace:['Unmatched non-filler wording: requires a human read; no field inferred'],dependencies:[],readByYou:false});}residue=[];};
     for(const token of tokens){
-      if(covered.has(token.start)||(pack.filler??[]).includes(token.lower)||['+',',',':','$','£','€'].includes(token.lower)){flush();continue;}
+      if(covered.has(token.start)||(pack.filler??[]).includes(token.lower)||['+',',',':','$','£','€','₹'].includes(token.lower)){flush();continue;}
       residue.push(token);
     }flush();
   }
@@ -71,9 +80,9 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   if(urgency?.quote&&dated?.quote)diagnostics.push({id:id('BR-403',dated.quote.start,dated.quote.end),ruleId:'BR-403',slot:'deadline',status:'warning',quote:dated.quote,trace:['Urgency and an explicit date both appear; ask whether these expectations agree.',`Related urgency at [${urgency.quote.start}, ${urgency.quote.end})`],dependencies:[]});
   const verified=verifiedDiagnostics(source,diagnostics);
   const conflicts=detectConflicts(pack,verified);
-  const brief=compile(pack,verified,conflicts);
+  const brief=compile(pack,verified,conflicts,{id:'src:request:1',text:source,eligibility:'accepted'});
   const settled=brief.fields.filter(f=>f.status==='settled').length;const total=brief.fields.length;
   const conflictedSlots=new Set(conflicts.map(conflict=>conflict.slot));
   const blockers=[...brief.fields.filter(f=>f.status==='unresolved'&&!conflictedSlots.has(f.slot)).map(f=>f.slot),...conflicts.map(conflict=>conflict.id),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
-  return {source,packId:pack.id,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief,conflicts),settled,total,blockers,gate:blockers.length?'BLOCKED':'READY'};
+  return {source,packId:pack.id,packVersion:pack.version,...(options.declaredProjectType?{declaredProjectType:options.declaredProjectType}:{}),diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief,conflicts),settled,total,completenessScore:computeCompletenessScore(pack,brief),blockers,gate:blockers.length?'BLOCKED':'READY'};
 }

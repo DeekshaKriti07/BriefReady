@@ -1,10 +1,12 @@
 import {z} from 'zod';
 import {QuoteSchema,type Analysis,type PatchOutput,type Diagnostic} from '../contract/schemas';
+import {tryAssertEvidence} from '../engine/evidence-guard';
 export const slotLabels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 export type ReviewFilter='all'|Diagnostic['status'];
 export const matchesFilter=(finding:Diagnostic,filter:ReviewFilter):boolean=>filter==='all'||finding.status===filter;
 export function verifiedFieldEvidence(analysis:Analysis,slot:string,ids:string[]):Diagnostic[]{
- return analysis.diagnostics.filter(d=>ids.includes(d.id)&&d.slot===slot&&d.status==='ok'&&d.quote&&analysis.source.slice(d.quote.start,d.quote.end)===d.quote.text);
+ const src={id:'src:active',text:analysis.source,eligibility:'accepted' as const};
+ return analysis.diagnostics.filter(d=>ids.includes(d.id)&&d.slot===slot&&d.status==='ok'&&d.quote&&Boolean(tryAssertEvidence(src,{sourceId:src.id,quote:d.quote})));
 }
 const ConflictFeedSchema=z.array(z.strictObject({id:z.string().min(1),slot:z.string().min(1),evidence:z.array(z.strictObject({diagnosticId:z.string().min(1),quote:QuoteSchema})).min(2)}));
 export type UIConflict=z.infer<typeof ConflictFeedSchema>[number];
@@ -27,9 +29,9 @@ export function conflictFeed(analysis:Analysis):ConflictFeed{
  return valid?{state:'available',conflicts:parsed.data}:{state:'invalid',conflicts:[]};
 }
 const MappingSchema=z.discriminatedUnion('status',[
- z.strictObject({status:z.literal('mapped'),mappings:z.array(z.strictObject({slot:z.string(),questionRuleId:z.string(),diagnosticIds:z.array(z.string()).min(1)})).min(1),unresolved:z.array(z.strictObject({slot:z.string().min(1),diagnosticIds:z.array(z.string()).min(1),reason:z.enum(['ambiguous','conflict'])})).min(1).optional()}),
- z.strictObject({status:z.literal('ambiguous'),candidateSlots:z.array(z.string()).min(1),diagnosticIds:z.array(z.string()).min(1)}),
- z.strictObject({status:z.literal('unmapped'),diagnosticIds:z.array(z.string())}),
+ z.strictObject({status:z.literal('mapped'),confidence:z.enum(['exact','candidate','needs_choice','unmapped']).optional(),reason:z.string().min(1).optional(),mappings:z.array(z.strictObject({slot:z.string(),questionRuleId:z.string(),diagnosticIds:z.array(z.string()).min(1)})).min(1),unresolved:z.array(z.strictObject({slot:z.string().min(1),diagnosticIds:z.array(z.string()).min(1),reason:z.enum(['ambiguous','conflict'])})).min(1).optional()}),
+ z.strictObject({status:z.literal('ambiguous'),confidence:z.enum(['exact','candidate','needs_choice','unmapped']).optional(),reason:z.string().min(1).optional(),candidateSlots:z.array(z.string()).min(1),diagnosticIds:z.array(z.string()).min(1)}),
+ z.strictObject({status:z.literal('unmapped'),confidence:z.enum(['exact','candidate','needs_choice','unmapped']).optional(),reason:z.string().min(1).optional(),diagnosticIds:z.array(z.string())}),
 ]);
 export function replyFeed(patch:PatchOutput,before:Analysis):{state:'unavailable'|'invalid'|'available';mapping?:z.infer<typeof MappingSchema>}{
  const raw=(patch as unknown as Record<string,unknown>).replyMapping;

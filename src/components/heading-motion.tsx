@@ -34,7 +34,13 @@ export function mountHeadingMotion(scope:HTMLElement,paused:()=>boolean):{refres
   }
  };
  const schedule=()=>{if(!queued&&!stopped){queued=true;queueMicrotask(refresh);}};
- const observer=new MutationObserver(changes=>{if(changes.some(change=>!(change.target instanceof Element?change.target:change.target.parentElement)?.closest('[data-heading-animation]')))schedule();});
- observer.observe(scope,{childList:true,subtree:true,characterData:true});motion.addEventListener('change',schedule);refresh();
+ const observer=new MutationObserver(changes=>{
+  if(changes.some(change=>{
+   const target=change.target instanceof Element?change.target:change.target.parentElement;
+   if(target?.closest('[data-heading-animation], .cm-editor'))return false;
+   return Array.from(change.addedNodes).some(n=>n instanceof Element)||Array.from(change.removedNodes).some(n=>n instanceof Element);
+  }))schedule();
+ });
+ observer.observe(scope,{childList:true,subtree:true});motion.addEventListener('change',schedule);refresh();
  return{refresh:schedule,destroy:()=>{if(stopped)return;stopped=true;observer.disconnect();motion.removeEventListener('change',schedule);for(const [heading,record] of records)dispose(heading,record,true);}};
 }

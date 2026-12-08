@@ -246,11 +246,11 @@ describe('PDF local text extraction via PDF.js', () => {
     expect(arrayBufferSpy).not.toHaveBeenCalled();
   });
 
-  it('rejects extracted PDF text exceeding 20,000 UTF-16 characters without truncation', async () => {
+  it('rejects extracted PDF text exceeding 50,000 UTF-16 characters without truncation', async () => {
     const linesPerPage = Array.from({ length: 25 }, () => 'a'.repeat(45));
-    const pages = Array.from({ length: 20 }, () => ({ lines: linesPerPage }));
+    const pages = Array.from({ length: 50 }, () => ({ lines: linesPerPage }));
     const overText = makePdf(pages);
-    await expect(extractPdfBytes('over-20k.pdf', overText)).rejects.toThrow(/exceeding the 20,000-character limit/);
+    await expect(extractPdfBytes('over-50k.pdf', overText)).rejects.toThrow(/exceeding the 50,000-character limit/);
   });
 
   it('validates pageMap and pageCount schema invariants strictly', async () => {

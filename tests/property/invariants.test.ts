@@ -1,7 +1,11 @@
 import { describe,expect,it } from 'vitest';
 import fc from 'fast-check';
-import { analyze } from '../../src/engine/analyze';
+import { analyze, loadPack } from '../../src/engine/analyze';
+import { compile } from '../../src/compiler/compile';
+import { tryAssertEvidence } from '../../src/engine/evidence-guard';
 import { reviewDecision } from '../../src/decisions/review';
+import { buildJsonExport } from '../../src/ui/exports';
+import { JsonExportSchema } from '../../src/contract/schemas';
 import { assertZeroInvention,fieldValues } from '../helpers/oracles';
 const userExamples=[
   'Build a modern website quickly',
@@ -48,6 +52,20 @@ for(const pack of ['website','general'] as const){
         expect(afterSecond.analysis.brief.fields.find(f=>f.slot==='pages')).toEqual({slot:'pages',status:'settled',value:pageChoice.quote.text,evidenceIds:[pageChoice.diagnosticId]});
         expect(afterSecond.analysis.brief.fields.find(f=>f.slot==='deadline')).toEqual({slot:'deadline',status:'settled',value:deadlineChoice.quote.text,evidenceIds:[deadlineChoice.diagnosticId]});
       }),{seed:20261207,numRuns:50});
+    });
+    it('pending_review/rejected sources and 1-char mutated quotes never settle fields, and export JSON round-trips (50 cases)',()=>{
+      fc.assert(fc.property(chars,fc.constantFrom('pending_review' as const,'rejected' as const),(source,elig)=>{
+        const res=analyze(source,{pack});
+        const compiled=compile(loadPack(pack),res.diagnostics,res.conflicts,{id:'src:1',text:source,eligibility:elig});
+        expect(compiled.fields.every(f=>f.status==='unresolved')).toBe(true);
+        for(const d of res.diagnostics){
+          if(!d.quote)continue;
+          const mutated=`${d.quote.text.slice(0,-1)}${d.quote.text.endsWith('x')?'y':'x'}`;
+          expect(tryAssertEvidence({id:'src:1',text:source,eligibility:'accepted'},{sourceId:'src:1',quote:{...d.quote,text:mutated}})).toBeUndefined();
+        }
+        const exported=buildJsonExport(res);
+        expect(JsonExportSchema.safeParse(exported).success).toBe(true);
+      }),{seed:20261208,numRuns:50});
     });
   });
 }

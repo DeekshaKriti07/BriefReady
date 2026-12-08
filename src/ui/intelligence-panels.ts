@@ -10,7 +10,7 @@ export function renderLedger(
  select:(start:number,end:number)=>void,
  provenance?:ExtractionProvenance,
  decisionHistory:readonly DecisionRecord[]=[],
- onDecision?:(conflictId:string,selectedDiagnosticId?:string)=>void,
+ onDecision?:(conflictId:string,selectedDiagnosticId?:string,rationale?:string)=>void,
 ):void{
  host.replaceChildren(node('h3','','Conflict & Decision Ledger'),node('p','brief-note','Nothing is selected automatically. Both competing quotes remain visible even after you record a reviewed choice.'));
  const feed=conflictFeed(analysis);const notice=node('p',feed.state==='available'?'brief-note':'integration-notice');notice.id='ledger-status';
@@ -34,20 +34,26 @@ export function renderLedger(
    claims.append(card);
   }
   group.append(claims);
+  const ratLabel=node('label','field-label','Optional rationale');const ratInput=node('input');ratInput.type='text';ratInput.id=`rationale-${conflict.id}`;ratLabel.htmlFor=ratInput.id;ratInput.placeholder='Why this claim applies (optional)…';ratInput.maxLength=500;
+  group.append(ratLabel,ratInput);
   const actions=node('div','button-group');
   const recordBtn=node('button','secondary-button','Record reviewed choice');recordBtn.type='button';recordBtn.id=`record-decision-${conflict.id}`;recordBtn.disabled=true;
   for(const radio of radios){radio.addEventListener('change',()=>{recordBtn.disabled=!radios.some(r=>r.checked);});}
-  recordBtn.addEventListener('click',()=>{const selected=radios.find(r=>r.checked)?.value;if(selected)onDecision?.(conflict.id,selected);});
+  recordBtn.addEventListener('click',()=>{const selected=radios.find(r=>r.checked)?.value;if(selected)onDecision?.(conflict.id,selected,ratInput.value);});
   actions.append(recordBtn);
   if(active){
    const clearBtn=node('button','secondary-button','Clear choice');clearBtn.type='button';clearBtn.id=`clear-decision-${conflict.id}`;
-   clearBtn.addEventListener('click',()=>onDecision?.(conflict.id,undefined));
+   clearBtn.addEventListener('click',()=>onDecision?.(conflict.id,undefined,ratInput.value));
    actions.append(clearBtn);
   }
   group.append(actions);
   const conflictHistory=decisionHistory.filter(d=>d.conflictId===conflict.id);
   if(conflictHistory.length){
-   group.append(detail(`Decision history (${conflictHistory.length})`,conflictHistory.map(d=>d.status==='selected'?`rev ${d.revision}: Selected “${d.quote?.text}” [${d.quote?.start}, ${d.quote?.end})`:`rev ${d.revision}: Cleared choice`)));
+   group.append(detail(`Decision history (${conflictHistory.length})`,conflictHistory.map(d=>{
+    const meta=[d.sourceId??'src:request:1',d.decidedBy??'user',d.timestamp??''].filter(Boolean).join(' · ');
+    const rat=d.rationale?` · rationale: ${d.rationale}`:'';
+    return d.status==='selected'?`rev ${d.revision}: Selected “${d.quote?.text}” [${d.quote?.start}, ${d.quote?.end}) (${meta}${rat})`:`rev ${d.revision}: Cleared choice (${meta}${rat})`;
+   })));
   }
   host.append(group);
  }
@@ -62,6 +68,18 @@ export function renderReplyMapping(host:HTMLElement,before:Analysis|undefined,pa
  host.append(node('p',mapping.status==='mapped'?'brief-note':'unresolved-value',mapping.status==='mapped'?'Mapped by the engine · review the wording and destination question.':mapping.status==='ambiguous'?'Ambiguous · do not treat these as uniquely answered questions.':'Unmapped · no question was assigned by the engine.'));
  const groups=mapping.status==='mapped'?mapping.mappings.map(m=>({slot:m.slot,ids:m.diagnosticIds})): [{slot:mapping.status==='ambiguous'?mapping.candidateSlots.join(', '):'No question',ids:mapping.diagnosticIds}];
  for(const group of groups){const row=node('section','mapping-card');const q=before.questions.find(q=>q.slot===group.slot);row.append(node('h4','',q?.text??slotLabels[group.slot]??group.slot));for(const id of group.ids){const d=patch.analysis.diagnostics.find(d=>d.id===id);if(!d?.quote)continue;row.append(node('blockquote','source-quote',`“${d.quote.text}”`));const chip=sourceChip(patch.analysis,id,select);if(chip)row.append(chip);}host.append(row);}
+ if(mapping.status==='ambiguous'){
+  const chooser=node('section','mapping-card');chooser.id='mapping-needs-choice';
+  chooser.append(node('h4','','Choose which question this reply addresses'));
+  const sel=node('select');sel.id='mapping-choice-slot';sel.setAttribute('aria-label','Select target question');
+  const makeOpt=(txt:string,val:string)=>{const o=node('option','',txt);o.value=val;return o;};
+  sel.append(makeOpt('Keep unresolved (needs clarification)',''));
+  for(const slot of mapping.candidateSlots)sel.append(makeOpt(slotLabels[slot]??slot,slot));
+  const confirmBtn=node('button','secondary-button','Confirm mapping choice');confirmBtn.type='button';confirmBtn.id='confirm-mapping-choice';
+  const msg=node('p','brief-note','');
+  confirmBtn.addEventListener('click',()=>{msg.textContent=sel.value?`Noted for ${slotLabels[sel.value]??sel.value}. Explicit confirmed wording is still required to settle the brief field.`:'Kept unresolved until the client clarifies.';});
+  chooser.append(sel,confirmBtn,msg);host.append(chooser);
+ }
 }
 export function renderScopeChanges(
  host:HTMLElement,
