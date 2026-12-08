@@ -1,4 +1,3 @@
-[README (1).md](https://github.com/user-attachments/files/36051114/README.1.md)
 # BriefReady
 
 **Never guess. Only quote.**
@@ -81,6 +80,8 @@ Deterministic analysis latency scales close to linearly with input size — 7 ms
 characters, ~347 ms at 100,000 characters (`tests/unit/benchmark.test.ts`). These are synthetic
 test results, not a field study; no real-user usability data has been collected yet (see
 [`PRD.md`](PRD.md), Section 6).
+
+**Measured on synthetic regression fixtures; real-world accuracy has not yet been established.**
 
 ## Privacy & security model
 
