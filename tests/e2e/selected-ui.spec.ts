@@ -55,3 +55,48 @@ test('S3 landing page, /start, and /workspace route cleanly with zero overflow a
     expect(results.violations, `Axe violations on ${routePath}`).toEqual([]);
   }
 });
+
+test('S4 Voice assistant enforces consent, keeps typing available, and transfers reviewed wording safely', async ({ page }) => {
+  await page.goto('/workspace');
+  await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
+  await page.locator('.cm-content').fill('Build a website');
+  await page.locator('#analyze').click();
+  await expect(page.locator('#results')).toBeVisible();
+
+  await page.locator('#fd-tab-voice').click();
+  await expect(page.locator('#fd-panel-voice')).toBeVisible();
+  await expect(page.locator('#fd-voice-start')).toBeDisabled();
+  await expect(page.locator('[data-motion-toggle]')).toBeVisible();
+
+  await page.locator('#fd-transcript').fill('We need five pages. The deadline is 20 December.');
+  await expect(page.locator('#fd-transfer-answer')).toBeDisabled();
+  await page.locator('#fd-answer-reviewed').check();
+  await expect(page.locator('#fd-transfer-answer')).toBeEnabled();
+
+  await page.locator('#fd-transfer-answer').click();
+  await expect(page.locator('#client-reply')).toHaveValue('We need five pages. The deadline is 20 December.');
+  await expect(page.locator('#reply-client')).not.toBeChecked();
+  await expect(page.locator('#fd-transcript')).toHaveValue('');
+});
+
+test('S5 Sample folder has one primary toggle, hides choices/inspector until used, and fits cleanly', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).toHaveAttribute('data-opening', 'false');
+
+  const study = page.locator('.document-study');
+  await study.scrollIntoViewIfNeeded();
+  await expect(study.locator('.document-object-hit')).toHaveCount(0);
+  await expect(study.locator('.document-toggle')).toHaveCount(1);
+  await expect(study.locator('#document-choices')).toBeHidden();
+  await expect(study.locator('.document-inspector')).toBeHidden();
+
+  await study.locator('.document-toggle').click();
+  await expect(study.locator('#document-choices')).toBeVisible();
+  await expect(study.locator('.document-inspector')).toBeHidden();
+
+  const firstChoice = study.locator('.document-choice').first();
+  await firstChoice.click();
+  await expect(firstChoice).toHaveAttribute('aria-pressed', 'true');
+  await expect(study.locator('.document-inspector')).toBeVisible();
+});

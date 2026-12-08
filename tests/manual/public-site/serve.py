@@ -24,5 +24,5 @@ class Handler(SimpleHTTPRequestHandler):
   if not 0<size<=2000000:self.send_error(413);return
   data=json.loads(self.rfile.read(size));(ROOT/('evidence/'+os.environ.get('BRIEFREADY_QA_REPORT','browser-results.json'))).write_text(json.dumps(data,indent=2)+'\n');self.send_response(200);self.end_headers();self.wfile.write(b'saved')
  def end_headers(self):
-  self.send_header('Content-Security-Policy',CSP);self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=()');super().end_headers()
+  self.send_header('Content-Security-Policy',CSP);self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Permissions-Policy','camera=(), microphone=(self), geolocation=()');super().end_headers()
 ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('BRIEFREADY_QA_PORT','4202'))),Handler).serve_forever()
