@@ -11,8 +11,9 @@ export function mapReply(before: Analysis, after: Analysis, replyStart: number):
   const unresolvedBySlot = new Map<string, { diagnosticIds: string[]; reason: 'ambiguous' | 'conflict' }>();
 
   for (const conflict of after.conflicts) {
-    if (!conflict.evidence.some(evidence => evidence.quote.start >= replyStart)) continue;
-    unresolvedBySlot.set(conflict.slot, { diagnosticIds: conflict.evidence.map(evidence => evidence.diagnosticId), reason: 'conflict' });
+    const replyEvidence = conflict.evidence.filter(evidence => evidence.quote.start >= replyStart);
+    if (!replyEvidence.length) continue;
+    unresolvedBySlot.set(conflict.slot, { diagnosticIds: replyEvidence.map(evidence => evidence.diagnosticId), reason: 'conflict' });
   }
 
   for (const diagnostic of replyDiagnostics) {

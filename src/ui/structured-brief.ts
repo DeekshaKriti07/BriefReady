@@ -5,7 +5,7 @@ import {get,node} from './dom';
 import {formatReviewedMarkdown,formatReviewedText,type ReviewedDraftSnapshot} from './exports';
 import {draftFields,draftFieldText,slotLabels,verifiedFieldEvidence,type DraftField} from './workspace-model';
 interface ChecklistItem {value:string;original:string;ids:string[];edited:boolean;checked:boolean}
-interface Draft {source:string;fields:DraftField[];items:ChecklistItem[];freeform?:string}
+interface Draft {fields:DraftField[];items:ChecklistItem[];generatedItems:Set<string>;freeform?:string}
 let cached:Draft|undefined;
 export function clearStructuredDraft():void{cached=undefined;}
 export function sourceChip(analysis:Analysis,id:string,select:(start:number,end:number)=>void,provenance?:ExtractionProvenance,manual=false):HTMLButtonElement|undefined{
@@ -29,7 +29,25 @@ export function renderStructuredBrief(
  decisionHistory:readonly DecisionRecord[]=[],
  revisions:readonly SessionRevision[]=[],
 ):void{
- if(!preserve||!cached||cached.source!==analysis.source)cached={source:analysis.source,fields:draftFields(analysis),items:analysis.brief.checklist.map(c=>({value:c.text,original:c.text,ids:[...c.evidenceIds],edited:false,checked:false}))};
+ const previous = preserve ? cached : undefined;
+ const fieldsFromSource = draftFields(analysis).map(field => {
+  const edit = previous?.fields.find(candidate => candidate.slot === field.slot && candidate.edited);
+  return edit ? {...field, value:edit.value, edited:true} : field;
+ });
+ const generatedItems = new Set(analysis.brief.checklist.map(item => item.text));
+ const checklistFromSource = analysis.brief.checklist.flatMap(item => {
+  const prior = previous?.items.find(candidate => candidate.original === item.text);
+  if (prior) return [{...prior, ids:[...item.evidenceIds]}];
+  if (previous?.generatedItems.has(item.text)) return [];
+  return [{value:item.text, original:item.text, ids:[...item.evidenceIds], edited:false, checked:false}];
+ });
+ const manualItems = previous?.items.filter(item => item.edited && !generatedItems.has(item.original)) ?? [];
+ cached = {
+  fields:fieldsFromSource,
+  items:[...checklistFromSource, ...manualItems.map(item => ({...item, ids:[]}))],
+  generatedItems,
+  ...(previous?.freeform === undefined ? {} : {freeform:previous.freeform}),
+ };
  const draft=cached,controls:(HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement)[]=[];
  const heading=node('div','panel-heading');heading.append(node('h3','','Your source-bound draft'));host.append(heading,node('p','brief-note','Unresolved fields are not facts. Edits and checklist ticks are yours: they never settle engine decisions or change readiness. Source chips verify the original wording only.'));
  const fields=node('div','brief-field-grid');
@@ -63,7 +81,7 @@ export function renderStructuredBrief(
   row.append(check,label,input,tag);for(const id of item.ids){const chip=sourceChip(analysis,id,select,provenance,true);if(chip)row.append(chip);}row.append(remove);list.append(row);controls.push(check,input,remove);
  });};drawItems();
  const add=node('button','secondary-button','Add your own checklist item');add.id='add-checklist-item';add.type='button';add.addEventListener('click',()=>{if(draft.items.length>=20){feedback.textContent='Checklist limit reached (20 items).';return;}draft.items.push({value:'',original:'',ids:[],edited:true,checked:false});drawItems();update();get<HTMLInputElement>(`#checklist-item-${draft.items.length-1}`).focus();});controls.push(add);checklist.append(list,add);host.append(checklist);
- const advanced=node('details','trace');advanced.append(node('summary','','Copy or edit a free-form draft'));advanced.open=true;
+ const advanced=node('details','trace');advanced.append(node('summary','','Copy or edit a free-form draft'));
  const label=node('label','brief-label','DRAFT TEXT · includes your manual edits');label.htmlFor=raw.id;
  raw.addEventListener('input',()=>{draft.freeform=raw.value;update();});
  const reset=node('button','secondary-button','Replace free-form edits with structured draft');reset.type='button';reset.addEventListener('click',()=>{draft.freeform=undefined;update();fields.querySelector<HTMLTextAreaElement>('textarea')?.focus();});
@@ -80,5 +98,5 @@ export function renderStructuredBrief(
  const json=node('button','secondary-button','Download verified JSON');json.id='download-json';json.type='button';json.addEventListener('click',()=>onJson(feedback));
  const print=node('button','secondary-button','Print');print.id='print-brief';print.type='button';print.addEventListener('click',()=>window.print());
  actions.append(copyMd,dlMd,copyTxt,dlTxt,json,print);
- advanced.append(label,raw,reset);host.append(editTag,actions,feedback,advanced,node('p','brief-note','Verified JSON exports engine evidence and conflict decision history, not manual draft edits. Markdown and plain-text exports include your labelled edits. Nothing is saved after a reload.'));update();
+ advanced.append(label,raw,reset);host.append(editTag,actions,feedback,advanced,node('p','brief-note','Verified JSON exports engine evidence and conflict decision history, not manual draft edits. Markdown and plain-text exports include your labelled edits. Download manual edits before reloading.'));update();
 }

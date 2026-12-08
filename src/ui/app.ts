@@ -2,6 +2,7 @@ import { clearStructuredDraft } from './structured-brief';
 import { createEvidenceInbox } from './evidence-inbox';
 import { activeDecisionForConflict, applyDecisionHistory, reviewDecision } from '../decisions/review';
 import { appendDecision, appendReply, startHistory, type SessionRevision } from '../history/session-history';
+import { fieldDiff } from '../patch/diff';
 import { EngineClient } from '../worker-bridge/client';
 import type { Analysis, AnalyzeOptions, DecisionRecord, ExtractionProvenance, PatchInput, PatchOutput, SourceRecord } from '../contract/schemas';
 import { extractFile } from '../extract/extract';
@@ -70,7 +71,7 @@ export function startApp(shell: string): void {
       version: 1,
       sourceText: editor.text(),
       options: optionsFromUI(),
-      ...(session ? { baseAnalysis: session.baseAnalysis, analysis: session.analysis } : {}),
+      ...(session && fresh() ? { baseAnalysis: session.baseAnalysis, analysis: session.analysis } : {}),
       decisionHistory,
       sessionHistory,
       transitionIndex,
@@ -103,6 +104,7 @@ export function startApp(shell: string): void {
     if (session) {
       get('#stale-note').hidden = false;
       editor.mark([]);
+      syncResultActions();
     }
     document.querySelectorAll<HTMLInputElement>('.read-ack input, input[name^="decision-"]').forEach(input => {
       input.disabled = true;
@@ -134,12 +136,15 @@ export function startApp(shell: string): void {
   const editor = createEditor(
     get('#editor'),
     text => {
+      get('#load-demo').hidden = Boolean(text.trim()) && !isDemo;
       get('#char-count').textContent = `${text.length.toLocaleString('en-US')} / 50,000`;
       onManualSourceEdit();
     },
     id => {
       activate('review');
       editor.highlightFinding(id);
+      const target = document.getElementById(`finding-${id}`);
+      if (target?.hidden) get<HTMLButtonElement>('#review-filter-all').click();
       document.querySelectorAll('.diagnostic.active-finding').forEach(el => el.classList.remove('active-finding'));
       const row = document.getElementById(`finding-${id}`);
       if (row) {
@@ -190,12 +195,22 @@ export function startApp(shell: string): void {
     };
   };
 
+  const syncResultActions = () => {
+    const controls = document.querySelectorAll<HTMLButtonElement>(
+      '#panel-brief .question-copy-actions button, #panel-questions .question-copy-actions button, #results .position-button, #results .provenance-chip',
+    );
+    controls.forEach(control => { control.disabled = busy || !fresh(); });
+  };
+
   const setBusy = (value: boolean) => {
     busy = value;
     button.disabled = value || !engine;
     loadFileButton.disabled = value;
-    get<HTMLButtonElement>('#clear').disabled = value;
+    get<HTMLButtonElement>('#clear-saved-data').disabled = value;
+    get<HTMLButtonElement>('#confirm-clear-workspace').disabled = value;
+    syncResultActions();
     get<HTMLButtonElement>('#load-demo').disabled = value;
+    get('#load-demo').hidden = Boolean(editor.text().trim()) && !isDemo;
     workerLoading.hidden = !value;
     get('#results').setAttribute('aria-busy', String(value));
     reply.readOnly = value;
@@ -268,6 +283,7 @@ export function startApp(shell: string): void {
       recordDecision,
       id => editor.highlightFinding(id),
     );
+    syncResultActions();
     refreshReply();
   };
 
@@ -369,6 +385,7 @@ export function startApp(shell: string): void {
 
   get('#load-demo').addEventListener('click', () => {
     if (busy) return;
+    if (editor.text().trim() && !isDemo) return;
     isDemo = true;
     demoBanner.hidden = false;
     currentProvenance = provenanceOnClear();
@@ -391,6 +408,7 @@ export function startApp(shell: string): void {
     currentProvenance = provenanceOnClear();
     setEditorProgrammatically('');
     session = undefined;
+    get('#load-demo').hidden = false;
     get('#results').hidden = true;
     get('#error').hidden = true;
     retryWorker.hidden = true;
@@ -406,21 +424,34 @@ export function startApp(shell: string): void {
     editor.focus();
   };
 
-  get('#clear').addEventListener('click', () => {
+  const clearButton = get<HTMLButtonElement>('#clear-saved-data');
+  const clearConfirmation = get('#clear-workspace-confirmation');
+  const confirmClear = get<HTMLButtonElement>('#confirm-clear-workspace');
+  const cancelClear = get<HTMLButtonElement>('#cancel-clear-workspace');
+  const closeClearConfirmation = () => {
+    clearConfirmation.hidden = true;
+    clearButton.setAttribute('aria-expanded', 'false');
+  };
+  clearButton.addEventListener('click', () => {
     if (busy) return;
-    resetWorkspace();
-    get('#live-status').textContent = 'Workspace cleared. Nothing was stored.';
-    persist();
-  });
-
-  get('#clear-saved-data').addEventListener('click', () => {
-    if (busy) return;
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (!window.confirm('Clear all saved BriefReady session data from this browser?')) return;
+    if (!clearConfirmation.hidden) {
+      closeClearConfirmation();
+      return;
     }
+    clearConfirmation.hidden = false;
+    clearButton.setAttribute('aria-expanded', 'true');
+    cancelClear.focus();
+  });
+  cancelClear.addEventListener('click', () => {
+    closeClearConfirmation();
+    clearButton.focus();
+  });
+  confirmClear.addEventListener('click', () => {
+    if (busy) return;
+    closeClearConfirmation();
     clearSavedSession();
     resetWorkspace();
-    get('#live-status').textContent = 'Saved browser data cleared.';
+    get('#live-status').textContent = 'Workspace and saved browser data cleared.';
   });
 
   for (const id of ['project-type', 'declared-owner', 'reference-date']) {
@@ -465,12 +496,16 @@ export function startApp(shell: string): void {
       };
       acceptedSources = [typedSource, ...acceptedSources.filter(s => s.role !== 'request')];
       const enriched: Analysis = { ...r, sources: acceptedSources };
-      sessionHistory = startHistory(enriched);
-      transitionIndex = 0;
-      decisionHistory = [];
+      const sameSource = session?.analysis.source === source && session.analysis.packId === enriched.packId;
+      if (!sameSource) {
+        sessionHistory = startHistory(enriched);
+        transitionIndex = 0;
+        decisionHistory = [];
+      }
+      const effective = decisionHistory.length ? applyDecisionHistory(enriched, decisionHistory) : enriched;
       session = {
         baseAnalysis: enriched,
-        analysis: enriched,
+        analysis: effective,
         options,
         readIds: r.diagnostics.filter(d => d.ruleId === 'BR-000' && d.readByYou).map(d => d.id),
         revision,
@@ -479,10 +514,10 @@ export function startApp(shell: string): void {
       document.body.dataset.workerReady = 'true';
       get('#patch-summary').hidden = true;
       get('#reply-error').hidden = true;
-      render();
+      render(sameSource);
       persist();
-      announce(enriched);
-      window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: enriched }));
+      announce(effective);
+      window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: effective }));
       get('#results-title').focus({ preventScroll: true });
       get('#results').scrollIntoView({ behavior: 'instant', block: 'start' });
     } catch (error) {
@@ -528,11 +563,20 @@ export function startApp(shell: string): void {
       };
       acceptedSources = [...acceptedSources, replySource];
       const enrichedBase: Analysis = { ...p.analysis, sources: acceptedSources };
-      const enrichedPatch: PatchOutput = { ...p, analysis: enrichedBase };
+      const effective = decisionHistory.length ? applyDecisionHistory(enrichedBase, decisionHistory) : enrichedBase;
+      const enrichedPatch: PatchOutput = {
+        ...p,
+        analysis: effective,
+        brief: effective.brief,
+        gate: effective.gate,
+        blockers: effective.blockers,
+        beforeSettled: baseline.analysis.settled,
+        afterSettled: effective.settled,
+        fieldChanges: fieldDiff(baseline.analysis, effective),
+      };
       sessionHistory = appendReply(sessionHistory, enrichedPatch);
       transitionIndex = Math.max(0, sessionHistory.length - 2);
       revision++;
-      const effective = decisionHistory.length ? applyDecisionHistory(enrichedBase, decisionHistory) : enrichedBase;
       session = {
         baseAnalysis: enrichedBase,
         analysis: effective,
@@ -545,7 +589,7 @@ export function startApp(shell: string): void {
       reply.value = '';
       replyClient.checked = false;
       replyOwner.checked = false;
-      render();
+      render(true);
       renderPatchSummary(enrichedPatch);
       persist();
       window.dispatchEvent(new CustomEvent('briefready:patch', { detail: { reply: request.reply, owner: Boolean(request.declareReplyContentOwner && p.options.declaredContentOwner) } }));
@@ -640,7 +684,7 @@ export function startApp(shell: string): void {
       setEditorProgrammatically(saved.sourceText);
       get('#char-count').textContent = `${saved.sourceText.length.toLocaleString('en-US')} / 50,000`;
     }
-    if (saved.baseAnalysis && saved.analysis) {
+    if (saved.baseAnalysis && saved.analysis?.source === saved.sourceText) {
       session = {
         baseAnalysis: saved.baseAnalysis,
         analysis: saved.analysis,

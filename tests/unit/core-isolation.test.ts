@@ -11,11 +11,11 @@ describe('judging scope — core gate isolated from optional tools',()=>{
   // Decision: 8 total slots, 7 required (including budget), style advisory.
   for(const pack of ['website','general'] as const){const slots=loadPack(pack).slots;expect(slots.length).toBeGreaterThanOrEqual(8);expect(slots.filter(s=>!s.advisory)).toHaveLength(7);expect(slots.find(s=>s.id==='budget')?.advisory).toBe(false);const r=analyze('Build a modern website quickly',{pack});expect([r.total,r.settled,r.gate]).toEqual([7,1,'BLOCKED']);expect(r).not.toHaveProperty('percent');expect(r).toEqual(analyze(r.source,{pack}));expect(analyze('qxzunsupported',{pack}).brief.fields.every(f=>f.value==='To be confirmed')).toBe(true);}
  });
- it('removes sample, demo, pack-selector, and scanner controls from the production shell',()=>{
+ it('keeps the working workspace controls and excludes retired scanner and example controls',()=>{
   for(const forbidden of ['id="pack"','id="try-example"','id="sample-request"','id="demo-reply"','id="interpretation-example"']){
    expect(coreShell).not.toContain(forbidden);
   }
-  for(const retained of ['id="editor"','id="analyze"','id="clear"','id="declared-owner"','id="reference-date"','id="evidence-inbox"','id="panel-ledger"','id="panel-changes"','id="client-reply"']){
+  for(const retained of ['id="editor"','id="analyze"','id="clear-saved-data"','id="load-demo"','id="project-type"','id="declared-owner"','id="reference-date"','id="evidence-inbox"','id="panel-ledger"','id="panel-changes"','id="client-reply"']){
    expect(coreShell).toContain(retained);
   }
   for(const removedFile of ['src/ui/source-scanner.ts','src/ui/scanner-plan.ts','src/ui/scanner-example.css']){

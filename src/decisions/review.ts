@@ -1,3 +1,4 @@
+import { coversReviewedEvidence } from '../contract/schemas';
 import type { Analysis, Brief, Conflict, DecisionRecord } from '../contract/schemas';
 import { computeCompletenessScore, loadPack } from '../engine/analyze';
 import { tryAssertEvidence } from '../engine/evidence-guard';
@@ -25,7 +26,7 @@ function isRecordValidForConflict(
   analysis: Analysis,
 ): boolean {
   if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote) return false;
-  if (record.slot !== conflict.slot) return false;
+  if (record.slot !== conflict.slot || !coversReviewedEvidence(record, conflict)) return false;
   if (!tryAssertEvidence({ id: 'src:active', text: analysis.source, eligibility: 'accepted' }, { sourceId: 'src:active', quote: record.quote })) {
     return false;
   }
@@ -162,6 +163,7 @@ export function reviewDecision(
       conflictId: conflict.id,
       slot: conflict.slot,
       selectedDiagnosticId: evidence.diagnosticId,
+      reviewedEvidenceIds: conflict.evidence.map(item => item.diagnosticId),
       quote: { ...evidence.quote },
       sourceId,
       ...(rationale ? { rationale } : {}),

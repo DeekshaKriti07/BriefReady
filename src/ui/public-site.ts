@@ -14,7 +14,7 @@ export function mountPublicSite():()=>void{
  nav.replaceChildren(link('Workspace','/#workspace'),link('How it works','/#how-it-works'),link('About','/about'),link('Help','/help'));
  const privacyLabel=header.querySelector('.privacy');if(privacyLabel)privacyLabel.textContent='Local processing · no account';
  const skip=get<HTMLAnchorElement>('.skip');
- const page=node('main','public-page');page.id='public-page';page.hidden=true;
+ const page=node('main','public-page');page.id='public-page';page.dataset.staticHeadings='';page.hidden=true;
  const footer=node('footer','site-footer');footer.setAttribute('aria-label','Site footer');
  const summary=node('div','footer-intro');summary.append(link('BriefReady','/'),node('p','footer-manifesto','Clarity is a good place to start.'),node('p','footer-note','Keep the words. Question the assumptions. Begin with a shared understanding.'),node('span','footer-preview','Local core preview · evaluation pending'));
  const product=node('nav','footer-links');product.setAttribute('aria-label','Product');product.append(node('h2','','Explore'),link('Workspace','/#workspace'),link('About BriefReady','/about'),link('Help & guidance','/help'),link('FAQs','/#faq'));

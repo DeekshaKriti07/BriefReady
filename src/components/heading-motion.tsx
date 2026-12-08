@@ -22,7 +22,7 @@ export function mountHeadingMotion(scope:HTMLElement,paused:()=>boolean):{refres
   for(const [heading,record] of records)if(disabled||!scope.contains(heading)||!heading.contains(record.host))dispose(heading,record,scope.contains(heading));
   if(disabled)return;
   for(const heading of scope.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')){
-   if(records.has(heading)||played.has(heading))continue;
+   if(records.has(heading)||played.has(heading)||heading.closest('[data-static-headings]'))continue;
    const text=headingText(heading);if(!text)continue;
    // Retain any interactive heading children rather than stripping their functionality.
    if(heading.querySelector('a,button,input,select,textarea,[contenteditable=true]'))continue;

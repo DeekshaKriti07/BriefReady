@@ -19,7 +19,7 @@ jobs:
       - run: pnpm test:e2e
   deploy-static:
     needs: verify
-    if: ${{ github.event_name == 'push' && vars.NETLIFY_SITE_ID != '' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NETLIFY_SITE_ID != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

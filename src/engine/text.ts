@@ -7,6 +7,7 @@ export function segment(source: string): Segment[] {
   let start = 0;
   for (let i = 0; i <= source.length; i++) {
     if (i !== source.length && !'.!?;\r\n|'.includes(source[i] ?? '')) continue;
+    if (source[i] === '.' && /[0-9]/.test(source[i - 1] ?? '') && /[0-9]/.test(source[i + 1] ?? '')) continue;
     const raw = source.slice(start, i);
     const leading = raw.length - raw.trimStart().length;
     const text = raw.trim();

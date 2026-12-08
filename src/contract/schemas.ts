@@ -25,6 +25,7 @@ export const DecisionRecordSchema = z.strictObject({
   conflictId: Id,
   slot: Id,
   selectedDiagnosticId: Id.optional(),
+  reviewedEvidenceIds: z.array(Id).min(2).optional(),
   quote: QuoteSchema.optional(),
   sourceId: Id.optional(),
   rationale: z.string().max(1000).optional(),
@@ -112,6 +113,16 @@ export const AnalyzeOptionsSchema = z.strictObject({
 function quotesEqual(a: z.infer<typeof QuoteSchema>, b: z.infer<typeof QuoteSchema>): boolean {
   return a.start === b.start && a.end === b.end && a.text === b.text;
 }
+export function coversReviewedEvidence(
+  record: z.infer<typeof DecisionRecordSchema>,
+  conflict: z.infer<typeof ConflictSchema>,
+): boolean {
+  if (!record.reviewedEvidenceIds) return true;
+  const reviewed = new Set(record.reviewedEvidenceIds);
+  return reviewed.size === conflict.evidence.length &&
+    conflict.evidence.every(evidence => reviewed.has(evidence.diagnosticId));
+}
+
 function isDecisionValidForConflict(
   record: z.infer<typeof DecisionRecordSchema>,
   conflict: z.infer<typeof ConflictSchema>,
@@ -120,6 +131,7 @@ function isDecisionValidForConflict(
   if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote || record.slot !== conflict.slot) {
     return false;
   }
+  if (!coversReviewedEvidence(record, conflict)) return false;
   if (source.slice(record.quote.start, record.quote.end) !== record.quote.text) {
     return false;
   }

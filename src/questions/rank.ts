@@ -1,11 +1,19 @@
+import { canonicalComparisonKey } from '../engine/conflicts';
 import type { Brief, Conflict, Diagnostic, Pack, Question } from '../contract/schemas';
 export function rank(pack:Pack,diagnostics:Diagnostic[],brief:Brief,conflicts:Conflict[]=[]):Question[]{
   const questions:Question[]=[];
+  const byId = new Map(diagnostics.map(item => [item.id, item]));
   for(const slot of pack.slots){
     if(brief.fields.some(f=>f.slot===slot.id&&f.status==='settled')) continue;
     const conflict=conflicts.find(item=>item.slot===slot.id);
     if(conflict){
-      const evidence=conflict.evidence.slice(0,2);
+      const distinct = new Map<string, typeof conflict.evidence[number]>();
+      for (const item of conflict.evidence) {
+        const diagnostic = byId.get(item.diagnosticId);
+        const key = (diagnostic && canonicalComparisonKey(pack, diagnostic)) ?? item.quote.text;
+        if (!distinct.has(key)) distinct.set(key, item);
+      }
+      const evidence = [...distinct.values()].slice(0, 3);
       const diagnostic=diagnostics.find(item=>item.id===evidence[0]?.diagnosticId);
       const severity=2 as const;
       const dependents=diagnostics.filter(d=>d.dependencies.includes(slot.id)).length;

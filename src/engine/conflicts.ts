@@ -12,9 +12,10 @@ export function canonicalComparisonKey(pack: Pack, diagnostic: Diagnostic): stri
   const tokens = words(diagnostic.quote!.text);
   const pattern = pack.rules.find(rule => rule.id === diagnostic.ruleId)?.pattern;
   if (diagnostic.slot === 'budget') {
-    const numToken = tokens.find(t => /^\d+k?$/.test(t));
-    if (numToken) {
-      const amount = numToken.endsWith('k') ? String(Number(numToken.slice(0, -1)) * 1000) : integerKey(numToken);
+    const amountText = diagnostic.quote.text.match(/\d+(?:,\d{3})*(?:\.\d+)?k?/i)?.[0];
+    if (amountText) {
+      const number = amountText.replaceAll(',', '').toLowerCase();
+      const amount = String(Number.parseFloat(number) * (number.endsWith('k') ? 1000 : 1));
       const currency = tokens.includes('₹') || tokens.includes('inr') || tokens.includes('rupees')
         ? 'INR'
         : tokens.includes('$') || tokens.includes('usd') || tokens.includes('dollars')

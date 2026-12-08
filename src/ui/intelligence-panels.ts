@@ -66,19 +66,26 @@ export function renderReplyMapping(host:HTMLElement,before:Analysis|undefined,pa
  if(feed.state!=='available'||!feed.mapping){host.append(node('p','integration-notice',feed.state==='unavailable'?'Mapping feed unavailable in the current engine. No answer-to-question relationship is inferred by this screen.':'Mapping data is inconsistent or failed validation. Needs review; no mapping is endorsed.'));return;}
  const mapping=feed.mapping;
  host.append(node('p',mapping.status==='mapped'?'brief-note':'unresolved-value',mapping.status==='mapped'?'Mapped by the engine · review the wording and destination question.':mapping.status==='ambiguous'?'Ambiguous · do not treat these as uniquely answered questions.':'Unmapped · no question was assigned by the engine.'));
- const groups=mapping.status==='mapped'?mapping.mappings.map(m=>({slot:m.slot,ids:m.diagnosticIds})): [{slot:mapping.status==='ambiguous'?mapping.candidateSlots.join(', '):'No question',ids:mapping.diagnosticIds}];
- for(const group of groups){const row=node('section','mapping-card');const q=before.questions.find(q=>q.slot===group.slot);row.append(node('h4','',q?.text??slotLabels[group.slot]??group.slot));for(const id of group.ids){const d=patch.analysis.diagnostics.find(d=>d.id===id);if(!d?.quote)continue;row.append(node('blockquote','source-quote',`“${d.quote.text}”`));const chip=sourceChip(patch.analysis,id,select);if(chip)row.append(chip);}host.append(row);}
- if(mapping.status==='ambiguous'){
-  const chooser=node('section','mapping-card');chooser.id='mapping-needs-choice';
-  chooser.append(node('h4','','Choose which question this reply addresses'));
-  const sel=node('select');sel.id='mapping-choice-slot';sel.setAttribute('aria-label','Select target question');
-  const makeOpt=(txt:string,val:string)=>{const o=node('option','',txt);o.value=val;return o;};
-  sel.append(makeOpt('Keep unresolved (needs clarification)',''));
-  for(const slot of mapping.candidateSlots)sel.append(makeOpt(slotLabels[slot]??slot,slot));
-  const confirmBtn=node('button','secondary-button','Confirm mapping choice');confirmBtn.type='button';confirmBtn.id='confirm-mapping-choice';
-  const msg=node('p','brief-note','');
-  confirmBtn.addEventListener('click',()=>{msg.textContent=sel.value?`Noted for ${slotLabels[sel.value]??sel.value}. Explicit confirmed wording is still required to settle the brief field.`:'Kept unresolved until the client clarifies.';});
-  chooser.append(sel,confirmBtn,msg);host.append(chooser);
+ const groups = mapping.status === 'mapped'
+  ? [
+    ...mapping.mappings.map(item => ({label:before.questions.find(q => q.slot === item.slot)?.text ?? slotLabels[item.slot] ?? item.slot, ids:item.diagnosticIds})),
+    ...(mapping.unresolved ?? []).map(item => ({label:`${slotLabels[item.slot] ?? item.slot} needs review`, ids:item.diagnosticIds})),
+  ]
+  : [{label:'Reply wording', ids:mapping.diagnosticIds}];
+ for (const {label, ids} of groups) {
+  if (!ids.length) continue;
+  const row = node('section','mapping-card');
+  row.append(node('h4','',label));
+  for (const id of ids) {
+   const chip = sourceChip(patch.analysis,id,select);
+   if (chip) row.append(chip);
+  }
+  host.append(row);
+ }
+ if (mapping.status === 'ambiguous') {
+  const note = node('p','brief-note','Ask the client for a specific answer before using this reply as a decision.');
+  note.id = 'mapping-needs-choice';
+  host.append(note);
  }
 }
 export function renderScopeChanges(
@@ -101,7 +108,7 @@ export function renderScopeChanges(
  const navCounter=node('span','panel-subtitle',`Revision ${index+1} of ${totalTransitions}`);navCounter.id='scope-revision-counter';
  nav.append(prevBtn,nextBtn,navCounter);
  host.append(nav);
- host.append(node('p','',`v${beforeRev.version} → v${afterRev.version} (${kindLabel}): ${before.settled}/${before.total} → ${after.settled}/${after.total} settled · ${after.gate}`),node('p','brief-note','These are in-memory session revisions, not saved history. A reply is appended, never substituted for the original. Manual draft edits are not promoted to evidence.'));
+ host.append(node('p','',`v${beforeRev.version} → v${afterRev.version} (${kindLabel}): ${before.settled}/${before.total} → ${after.settled}/${after.total} settled · ${after.gate}`),node('p','brief-note','Each comparison shows the revision before and after a reply or decision.'));
  const sources=node('div','claim-grid');
  for(const [idAttr,label,text] of [['scope-before',`v${beforeRev.version} · ${beforeRev.version===1?'original request':'previous revision'}`,before.source],['scope-after',`v${afterRev.version} · ${afterRev.kind==='reply'?'request plus reply':'after conflict decision'}`,after.source]] as const){
   const card=node('section','claim-card');const title=node('label','field-label',label);const input=node('textarea');input.id=idAttr;title.htmlFor=input.id;input.value=text;input.readOnly=true;input.rows=7;card.append(title,input);sources.append(card);

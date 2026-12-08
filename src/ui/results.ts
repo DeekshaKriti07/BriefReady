@@ -73,8 +73,9 @@ export function renderReview(r:Analysis,select:(start:number,end:number)=>void,o
   const heading=node('div','panel-heading');heading.append(node('h3','','What the request tells us'),node('span','panel-subtitle',`${r.diagnostics.filter(d=>d.status==='ok'&&!conflictedIds.has(d.id)).length} confirmed · ${conflictedIds.size} verified in conflict · ${r.diagnostics.filter(d=>d.status==='warning').length} unclear · ${r.diagnostics.filter(d=>d.status==='error').length} missing`));host.append(heading);
   const pdfPages=provenance?.format==='pdf'?provenance.pdf?.pages:undefined;
   for(const conflict of r.conflicts){
+    const resolved = !r.blockers.includes(conflict.id);
     const card=node('section','diagnostic conflict-card');card.tabIndex=-1;
-    card.append(node('h4','',`${labels[conflict.slot]??conflict.slot} conflict`),node('p','missing-description','Verified wording points to competing values. No decision is selected; this field remains To be confirmed.'));
+    card.append(node('h4','',`${labels[conflict.slot]??conflict.slot} conflict`),node('p','missing-description',resolved ? 'A reviewed choice is recorded in the Decision ledger.' : 'Choose which wording applies in the Decision ledger.'));
     for(const evidence of conflict.evidence){
       card.append(node('blockquote','source-quote',`“${evidence.quote.text}”`));
       const position=node('button','position-button',`[${evidence.quote.start}, ${evidence.quote.end}) ↗`);position.type='button';position.addEventListener('click',()=>{select(evidence.quote.start,evidence.quote.end);onHighlightFinding?.(evidence.diagnosticId);});card.append(position);
@@ -101,37 +102,29 @@ export function renderReview(r:Analysis,select:(start:number,end:number)=>void,o
   const makeOpt=(txt:string,val:string)=>{const o=node('option','',txt);o.value=val;return o;};
   slotSelect.append(makeOpt('All slots','all'));
   for(const slot of uniqueSlots)slotSelect.append(makeOpt(slot==='residue'?'Human read':(labels[slot]??slot),slot));
-  const sevSelect=node('select');sevSelect.id='review-filter-severity';sevSelect.setAttribute('aria-label','Filter by severity');
-  for(const [val,txt] of [['all','All severities'],['error','Blocking / Missing'],['warning','Warning / Unclear'],['ok','Confirmed / OK']] as const)sevSelect.append(makeOpt(txt,val));
-  const clearBtn=node('button','secondary-button','Clear filters');clearBtn.type='button';clearBtn.id='review-filter-clear';
-
   const apply=(filter:ReviewFilter)=>{
     host.dataset.reviewFilter=filter;
     const slotVal=slotSelect.value||'all';
-    const sevVal=sevSelect.value||'all';
     let shown=0;
     for(const {d,row} of rows){
       const matchStatus=matchesFilter(d,filter);
       const matchSlot=slotVal==='all'||(d.slot??'residue')===slotVal;
-      const matchSev=sevVal==='all'||d.status===sevVal;
-      row.hidden=!(matchStatus&&matchSlot&&matchSev);
+      row.hidden=!(matchStatus&&matchSlot);
       if(!row.hidden)shown++;
     }
     buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(options[i]![0]===filter)));
-    count.textContent=shown?`${shown} of ${rows.length} findings shown.`:'No findings match this filter. Clear filters to see the full review.';
+    count.textContent=shown?`${shown} of ${rows.length} findings shown.`:'No findings match this filter. Choose All or another decision.';
   };
-  for(const [filter,label] of options){const button=node('button','secondary-button',`${label} (${verified.filter(d=>matchesFilter(d,filter)).length})`);button.id=`review-filter-${filter}`;button.type='button';button.setAttribute('aria-controls','finding-list');button.addEventListener('click',()=>apply(filter));buttons.push(button);filters.append(button);}
+  for(const [filter,label] of options){const button=node('button','secondary-button',`${label} (${verified.filter(d=>matchesFilter(d,filter)).length})`);button.id=`review-filter-${filter}`;button.type='button';button.setAttribute('aria-controls','finding-list');button.addEventListener('click',()=>{if(filter==='all')slotSelect.value='all';apply(filter);});buttons.push(button);filters.append(button);}
   slotSelect.addEventListener('change',()=>apply((host.dataset.reviewFilter as ReviewFilter)||'all'));
-  sevSelect.addEventListener('change',()=>apply((host.dataset.reviewFilter as ReviewFilter)||'all'));
-  clearBtn.addEventListener('click',()=>{slotSelect.value='all';sevSelect.value='all';apply('all');});
-  filters.append(slotSelect,sevSelect,clearBtn);
+  filters.append(slotSelect);
   list.append(...rows.map(item=>item.row));host.append(filters,count,list);
   const prior=host.dataset.reviewFilter;apply(options.some(([key])=>key===prior)?prior as ReviewFilter:'all');
 }
 
 async function copy(textarea:HTMLTextAreaElement,feedback:HTMLElement,text=textarea.value):Promise<void>{
   try{await navigator.clipboard.writeText(text);feedback.textContent='Copied to clipboard.';}
-  catch{textarea.value=text;textarea.focus();textarea.select();feedback.textContent='Copy permission unavailable. Text selected; press Ctrl+C or Command+C.';}
+  catch{const disclosure=textarea.closest('details');if(disclosure)disclosure.open=true;textarea.value=text;textarea.focus();textarea.select();feedback.textContent='Copy permission unavailable. Text selected; press Ctrl+C or Command+C.';}
 }
 function downloadFile(filename:string,mimeType:string,content:string,feedback:HTMLElement,successMessage:string):void{
   try{
@@ -178,11 +171,10 @@ function renderBrief(
 function renderQuestions(r:Analysis):void{
   const host=get('#panel-questions');host.replaceChildren();
   const heading=node('div','panel-heading');heading.append(node('h3','','Ask the important things first'),node('span','panel-subtitle','Top 5 by priority'));host.append(heading);
-  const formula=detail('Visible ranking formula: Priority = 10×S + 3×T + 2×D',['S = severity: Missing/error 2; Unclear/warning 1.','T = slot weight, 1–3, declared in the rule pack.','D = number of emitted diagnostics dependent on this decision.','Ties go to the lower rule ID. Style is advisory and never blocks READY.']);formula.open=true;host.append(formula);
   const list=node('ol','question-list');
   r.questions.forEach((q,i)=>{
     const item=node('li','question');if(i>=5)item.hidden=true;
-    const head=node('div','question-heading');head.append(node('span','question-number',String(i+1).padStart(2,'0')),node('h4','',q.text),node('span','priority',String(q.priority)));
+    const head=node('div','question-heading');head.append(node('h4','',q.text));
     item.append(head,node('p','question-formula',`${q.ruleId} · ${10}×${q.severity} + 3×${q.weight} + 2×${q.dependents} = ${q.priority}${q.slot==='style'?' · Advisory, non-blocking':''}`));list.append(item);
   });host.append(list);
   if(r.questions.length>5){const show=node('button','secondary-button',`Show all ${r.questions.length} questions`);show.type='button';show.setAttribute('aria-expanded','false');show.addEventListener('click',()=>{const expanded=show.getAttribute('aria-expanded')==='true';Array.from(list.children).forEach((child,i)=>{(child as HTMLElement).hidden=!expanded?false:i>=5;});show.setAttribute('aria-expanded',String(!expanded));show.textContent=expanded?`Show all ${r.questions.length} questions`:'Show top 5 only';});host.append(show);}

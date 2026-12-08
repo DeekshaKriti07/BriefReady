@@ -51,7 +51,7 @@ function formatReviewedSections(
   }
   return `${label}: To be confirmed`;
  });
- const checklistLines=(draft?.items.length?draft.items:r.brief.checklist.map(c=>({value:c.text,edited:false,checked:false}))).map(item=>`[${item.checked?'x':' '}] ${item.value.trim()||'To be confirmed'} [${item.edited?'Filled by you':'Verified'}]`);
+ const checklistLines=(draft?draft.items:r.brief.checklist.map(c=>({value:c.text,edited:false,checked:false}))).map(item=>`[${item.checked?'x':' '}] ${item.value.trim()||'To be confirmed'} [${item.edited?'Filled by you':'Verified'}]`);
  const questionLines=r.questions.length?r.questions.map((q,i)=>`${i+1}. [Priority ${q.priority}] ${q.text}`):['No unanswered configured decision questions.'];
  const blockerLines=r.blockers.length?r.blockers.map(id=>{
   const d=byId.get(id);

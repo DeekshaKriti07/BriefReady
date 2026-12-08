@@ -28,8 +28,11 @@ export function matchRules(pack: Pack, clause: Segment): Candidate[] {
       let featureCount: number | undefined;
       const phrases = [...(pattern.type==='phrase' ? [pattern.tokens] : []), ...(rule.alternatives ?? [])];
       for (const phrase of phrases) if (sequenceAt(tokens,i,phrase)) {
-        // A bare "budget" is not evidence that any amount was stated.
-        if (rule.slot==='budget' && !tokens.slice(i+phrase.length).some(isNumber)) continue;
+        if (rule.slot === 'budget') {
+          const valueStart = tokens[i + phrase.length - 1]!.end - clause.start;
+          const value = clause.text.slice(valueStart);
+          if (!/^\s*[:=]?\s*(?:(?:is|cap is|of)\s+)?(?:[$£€₹]\s*|(?:usd|inr|eur|gbp)\s+)?[0-9]/i.test(value)) continue;
+        }
         last = Math.max(last ?? -1, i+phrase.length-1);
       }
       if (pattern.type==='number+noun' && isNumber(tokens[i]) && pattern.nouns.includes(tokens[i+1]?.lower ?? '')) {
@@ -50,6 +53,7 @@ export function matchRules(pack: Pack, clause: Segment): Candidate[] {
             last=tokens.length-1;
             coverageStart=tokens[i-(tokens[i-1]?.lower==='but'?1:0)]?.start;
             featureCount=separators.length+1;
+            alternative=tail.some(token=>token.lower==='or');
           }
         }
       }
@@ -93,6 +97,22 @@ export function guard(pack: Pack,c:Candidate): {unclear:boolean;negated:boolean;
   const before=c.tokens.slice(Math.max(0,c.tokenStart-pack.settings.negationWindow),c.tokenStart);
   const near=c.tokens.slice(Math.max(0,c.tokenStart-3),Math.min(c.tokens.length,c.tokenEnd+4));
   const negated=before.some(t=>pack.negations.includes(t.lower));
-  const hedged=Boolean(c.alternative)||pack.hedges.some(h=>h!=='??'&&hasSequence(near,h)) || (c.tokenEnd===c.tokens.length-1 && c.segment.delimiter.includes('??'));
-  return {unclear:negated||hedged,negated,hedged,trace:[...(negated?[`Negation guard: cue within ${pack.settings.negationWindow} preceding tokens`]:[]),...(c.alternative?['Alternative guard: multiple scalar values joined by “or”']:hedged?['Hedge guard: nearby or in-span uncertainty cue']:[])],covered:[...before.filter(t=>pack.negations.includes(t.lower)),...near.filter(t=>pack.hedges.some(h=>words(h).includes(t.lower)))]};
+  const prefix = c.segment.text.slice(0, c.start - c.segment.start);
+  const proposed = c.rule.slot === 'pages' && (c.segment.delimiter === '?' || /\b(?:discussed|considered|proposed|suggested)\b/i.test(prefix));
+  const hedged = proposed || Boolean(c.alternative)||pack.hedges.some(h=>h!=='??'&&hasSequence(near,h)) || (c.tokenEnd===c.tokens.length-1 && c.segment.delimiter.includes('??'));
+  const invalidDate = c.rule.pattern?.type === 'date' && !c.relative && !validCalendarDate(c);
+  return {unclear:negated||hedged||invalidDate,negated,hedged,trace:[...(invalidDate?['Calendar date is invalid']:[]),...(negated?[`Negation guard: cue within ${pack.settings.negationWindow} preceding tokens`]:[]),...(c.alternative?['Alternative guard: multiple scalar values joined by “or”']:hedged?['Hedge guard: nearby or in-span uncertainty cue']:[])],covered:[...before.filter(t=>pack.negations.includes(t.lower)),...near.filter(t=>pack.hedges.some(h=>words(h).includes(t.lower)))]};
+}
+
+function validCalendarDate(candidate: Candidate): boolean {
+  const tokens = candidate.tokens.slice(candidate.tokenStart, candidate.tokenEnd + 1);
+  const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+  const monthIndex = tokens.findIndex((token, index) => index > 0 && months.includes(token.lower.slice(0, 3)) && isNumber(tokens[index - 1]));
+  if (monthIndex < 0) return true;
+  const month = months.indexOf(tokens[monthIndex]!.lower.slice(0, 3));
+  const day = Number(tokens[monthIndex - 1]!.text);
+  const year = Number(tokens[monthIndex + 1]?.text ?? 2000);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  return date.getUTCMonth() === month;
 }

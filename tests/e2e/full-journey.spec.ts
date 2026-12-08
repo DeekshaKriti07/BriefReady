@@ -22,9 +22,9 @@ test('F1 complete end-to-end journey: demo, two-way sync, inbox review, conflict
   await firstFinding.locator('.position-button').first().click();
   await expect(page.locator('.cm-content')).toBeFocused();
 
-  await page.locator('#review-filter-severity').selectOption('warning');
+  await page.locator('#review-filter-warning').click();
   await expect(page.locator('#filter-result-count')).toBeVisible();
-  await page.locator('#review-filter-clear').click();
+  await page.locator('#review-filter-all').click();
 
   // 3. Evidence Inbox: import file -> starts pending_review -> Reject -> Re-review -> Accept
   await page.locator('#request-file').setInputFiles({
@@ -111,8 +111,12 @@ test('F1 complete end-to-end journey: demo, two-way sync, inbox review, conflict
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
   await expect(page.locator('.cm-content')).toContainText('Build a modern website');
-  page.once('dialog', dialog => dialog.accept());
   await page.locator('#clear-saved-data').click();
+  await expect(page.locator('#cancel-clear-workspace')).toBeFocused();
+  await page.locator('#cancel-clear-workspace').click();
+  await expect(page.locator('#clear-saved-data')).toBeFocused();
+  await page.locator('#clear-saved-data').click();
+  await page.locator('#confirm-clear-workspace').click();
   const storedAfterClear = await page.evaluate(() => localStorage.getItem('briefready:session:v1'));
   expect(storedAfterClear).toBeNull();
 });
@@ -181,4 +185,38 @@ test('F4 responsive 360px, 768px, 1280px viewports have no horizontal overflow o
     const results = await page.evaluate(async () => (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string }> }> } }).axe.run());
     expect(results.violations, `Axe violations at ${viewport.width}px`).toEqual([]);
   }
+});
+
+test('F5 rechecking retains decisions and edited sources cannot export stale results', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
+  await page.locator('.cm-content').fill(CONFLICT_TEXT);
+  await expect(page.locator('#load-demo')).toBeHidden();
+  await page.locator('#analyze').click();
+  await page.locator('#tab-ledger').click();
+  await page.locator('input[name="decision-conflict:pages"]').first().check();
+  await page.locator('[id^="record-decision-conflict:pages"]').click();
+  await page.locator('#tab-brief').click();
+  await expect(page.locator('#brief-field-pages')).toHaveValue('5 pages');
+  await page.locator('#brief-field-budget').fill('Ask about budget');
+  await page.locator('#analyze').click();
+  await expect(page.locator('#brief-field-pages')).toHaveValue('5 pages');
+  await expect(page.locator('#brief-field-budget')).toHaveValue('Ask about budget');
+  await page.locator('#client-reply').fill('9 pages.');
+  await page.locator('#reply-client').check();
+  await page.locator('#apply-reply').click();
+  await page.locator('#tab-ledger').click();
+  await expect(page.locator('#ledger-status')).toContainText('1 unresolved');
+  await expect(page.locator('#panel-ledger')).toContainText('9 pages');
+  await page.locator('#tab-brief').click();
+  await expect(page.locator('#brief-field-budget')).toHaveValue('Ask about budget');
+  await page.locator('.cm-content').fill('Website. 12 pages.');
+  await expect(page.locator('#stale-note')).toBeVisible();
+  await expect(page.locator('#download-json')).toBeDisabled();
+  await page.reload();
+  await expect(page.locator('.cm-content')).toHaveText('Website. 12 pages.');
+  await expect(page.locator('#results')).toBeHidden();
+  await page.locator('#analyze').click();
+  await page.locator('#tab-brief').click();
+  await expect(page.locator('#brief-field-pages')).toHaveValue('12 pages');
 });
