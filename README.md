@@ -50,7 +50,7 @@ Measured against the synthetic datasets (`tests/unit/gold-set.test.ts` + `tests/
 | --- | --- |
 | Vague-term precision | `0.88` |
 | Vague-term recall | `0.88` |
-| Missing-decision recall | `1.00` |
+| Missing-decision recall | `0.9793` |
 | Conflict precision / recall | `1.00` / `1.00` |
 | Reply-mapping accuracy | `0.9667` |
 
@@ -58,14 +58,14 @@ Measured deterministic analysis latency (`tests/unit/benchmark.test.ts`, Vitest 
 
 | Input Size (UTF-16 units) | Elapsed Time |
 | --- | --- |
-| `1,000` | `7.10 ms` |
-| `10,000` | `34.32 ms` |
-| `50,000` | `230.99 ms` |
-| `100,000` | `346.65 ms` |
+| `1,000` | `6.42 ms` |
+| `10,000` | `26.95 ms` |
+| `50,000` | `109.07 ms` |
+| `100,000` | `202.30 ms` |
 
-Production build (`pnpm build:judging`) bundle split with lazy-loaded extractors:
-- `index.js`: `251.37 kB` (`83.51 kB` gzip)
-- `worker.js`: `154.89 kB`
+Production build (`pnpm build`) bundle split with lazy-loaded extractors:
+- `index.js`: `253.20 kB` (`84.19 kB` gzip)
+- `worker.js`: `158.34 kB`
 - `docx` chunk (lazy): `300.42 kB`
 - `pdf` chunk (lazy): `519.10 kB`
 

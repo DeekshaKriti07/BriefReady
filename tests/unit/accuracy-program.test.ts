@@ -99,5 +99,6 @@ describe('additional synthetic evaluation program', () => {
       expect(doc).not.toMatch(/held-out|unseen customer|real-world accuracy is \d/i);
     }
     expect(readme).toContain('Measured on synthetic regression fixtures; real-world accuracy has not yet been established.');
+    expect(readme).not.toContain('| Missing-decision recall | `1.00` |');
   });
 });
