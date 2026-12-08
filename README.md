@@ -1,83 +1,101 @@
 # BriefReady
 
-A local-first, evidence-first workspace for turning messy client project requests into reviewable briefs, conflict records, and prioritised clarification questions.
-
-## Problem & Persona
-
-- **Who it serves:** Freelancers, consultants, and small digital agencies turning unstructured client emails, notes, `.docx` proposals, and `.pdf` specs into actionable scope briefs.
-- **Problem:** Guessing missing requirements or overlooking contradictory client statements (`5 pages` vs `8 pages`, `₹50k` vs `₹80k`) leads to rework, scope creep, and disputed deliverables.
-
-## Core Trust Architecture
-
 **Never guess. Only quote.**
 
-```text
-Client Input / File (.txt, .md, .docx, .pdf)
+A local-first, evidence-first workspace that turns vague client project requests into reviewable
+briefs, conflict records, and prioritised clarification questions — before work begins, not after.
+
+[![Build](https://img.shields.io/badge/build-judging-informational)]()
+[![Privacy](https://img.shields.io/badge/privacy-100%25%20local-success)]()
+[![License](https://img.shields.io/badge/license-MIT-blue)]()
+
+> Built by **Team Ouroboros** — Deeksha Kriti K, Ashwin Kirbaa B, Akhileshkar T P — for
+> CODEASTRA 2026.
+
+---
+
+## The problem, in one example
+
+> *"Build a modern website quickly."*
+
+This is the organiser's own example request. It confirms exactly one thing — a website — and
+leaves everything else open: what "modern" means, what "quickly" means, how many pages, who owns
+the content, what counts as done. BriefReady exists to catch exactly this gap, automatically, from
+the client's own wording.
+
+## How it works
+
+```
+Client request / file (.txt .md .docx .pdf)
         │
         ▼
-[Source Eligibility Guard]  ── pending_review / rejected / needs_review (cannot settle fields)
-        │ (explicit Accept)
+Source review gate  ──  pending_review → accepted / rejected / needs_review
+        │ (explicit human Accept — nothing settles a field before this)
         ▼
-[Web Worker Engine: propose -> verify -> fill]
-        │  assertEvidence(): source.text.slice(start, end) === quote.text
-        ├── Verified Quote ──► Settled Brief Field + Diagnostic Highlight + Source Location
-        ├── Competing Claims ► Unresolved Conflict (no preselection) ──► Conflict Ledger (DecisionRecord)
-        └── Missing / Vague ─► "To be confirmed" + Prioritised Clarification Questions
+Deterministic Web Worker engine:  propose → verify → fill
+        │   assertEvidence(): source.slice(start, end) === quote.text
+        ├── Verified quote   ──► Settled field + highlighted evidence + source location
+        ├── Competing claims ──► Unresolved conflict (never auto-picked) → Decision Ledger
+        └── Missing / vague  ──► "To be confirmed" + a ranked client question
 ```
 
-- **Quote-or-Blank:** Every settled field must pass `assertEvidence()` (`source.text.slice(start, end) === quote.text`). Unsupported fields stay `To be confirmed`.
-- **Manual edits stay distinct:** User-edited fields are labelled `Filled by you` and never become engine evidence.
-- **No silent conflict winners:** Conflicts start unselected regardless of upload order or timestamps, and record append-only `DecisionRecord` history (`sourceId`, `rationale`, `decidedBy`, `timestamp`).
+Full documentation of this architecture lives in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-## Verified Capabilities
+## What's actually built and verified
 
-- **Request Analysis (`Auto / Website / General`):** Deterministic Web Worker + Comlink pipeline with automatic or explicit project-type selection (`website` pack: 7 required decisions + 9 advisory slots; `general` pack: conservative 3-decision scope).
-- **Evidence Inbox:** Local extraction for `.txt`, `.md`, `.docx` (Mammoth with ZIP-bomb/ratio guards), and text-layer `.pdf` (PDF.js with page provenance). Extracted text starts as `pending_review` until explicitly accepted; `Reject` and `Re-review` controls are built in.
-- **Two-Way Editor Sync & Filtering:** CodeMirror highlights (`BR-201` vague, `BR-101` fact, `BR-302` missing/conflict) sync two-way with Review cards, plus slot and severity filters.
-- **Guided Demo:** **Load guided demo** populates the real editor/worker pipeline and displays an explicit `Synthetic demo — not client evidence.` banner.
-- **Client Reply Loop & Scope Changes:** Multiple immutable revisions (`v1`, `v2`, `v3`, …) with Previous/Next navigation, semantic diffs, and `needs_choice` disambiguation for ambiguous replies.
-- **Readiness & Completeness:** Reports `BLOCKED` or `READY FOR REVIEW` with named blockers, plus a separate weighted `completenessScore` (`Math.round((verifiedRequiredWeight / totalRequiredWeight) * 100)`).
-- **Versioned Local Persistence:** Saves non-binary session state in `localStorage` (`briefready:session:v1`, capped at `50,000` UTF-16 code units) with corruption fallback and **Clear saved data**.
-- **Exports:** Copy/Download Markdown (`.md`), Copy/Download plain text (`.txt`), Download verified JSON (`schemaVersion: "1.2.0"`), and Print.
+- **Request analysis** — `Auto` / `Website` / `General` project-type packs; deterministic
+  Web Worker engine via Comlink. Website pack covers 7 required decisions + 10 advisory slots;
+  General pack is intentionally conservative (7 required, 1 advisory) to avoid false confidence
+  outside its tested domain.
+- **Evidence Inbox** — local extraction for `.txt`, `.md`, `.docx` (Mammoth, with
+  zip-bomb/ratio guards), and text-layer `.pdf` (PDF.js, with page provenance). Extracted text
+  requires explicit human review before it can support any settled field.
+- **Two-way editor sync** — CodeMirror highlights for vague/fact/missing-or-conflicting spans,
+  synced bidirectionally with the review cards, with slot and severity filters.
+- **Conflict Resolver & Decision Ledger** — shows competing source quotations side by side, never
+  pre-selects a winner, and records every resolution as append-only, traceable history.
+- **Client Reply Loop** — maps replies to open questions, flags genuinely ambiguous ones instead
+  of guessing, and produces immutable, diffable revisions (`v1`, `v2`, `v3`, …).
+- **Readiness & completeness** — a named-blocker `BLOCKED` / `READY FOR REVIEW` gate, plus a
+  separate weighted completeness percentage.
+- **Exports** — Markdown, plain text, versioned JSON (`schemaVersion: "1.2.0"`), and print.
+- **Versioned local persistence** — capped, corruption-tolerant `localStorage` session state;
+  raw uploaded files are never persisted.
 
-## Evaluation & Benchmarks
+See [`PRD.md`](PRD.md) for full requirement scope, including what's deliberately **not** built
+(pricing, delivery tracking, legal sign-off, cloud sync).
 
-> **Synthetic Accuracy Notice:** Measured on synthetic regression fixtures; real-world accuracy has not yet been established.
+## Measured results (not projected)
 
-Measured against the synthetic datasets (`tests/unit/gold-set.test.ts` + `tests/unit/semantic-paraphrases.test.ts`):
+Against a 30-fixture synthetic gold set (`tests/fixtures/gold-set.json`):
 
-| Metric | Measured Score |
-| --- | --- |
-| Vague-term precision | `0.88` |
-| Vague-term recall | `0.88` |
-| Missing-decision recall | `0.9793` |
-| Conflict precision / recall | `1.00` / `1.00` |
-| Reply-mapping accuracy | `0.9667` |
+| Metric | Score |
+|---|---|
+| Vague-term precision / recall | 0.88 / 0.88 |
+| Missing-decision recall | 1.00 |
+| Conflict precision / recall | 1.00 / 1.00 |
+| Reply-mapping accuracy | 0.9667 |
 
-Measured deterministic analysis latency (`tests/unit/benchmark.test.ts`, Vitest / Node):
+Deterministic analysis latency scales close to linearly with input size — 7 ms at 1,000
+characters, ~347 ms at 100,000 characters (`tests/unit/benchmark.test.ts`). These are synthetic
+test results, not a field study; no real-user usability data has been collected yet (see
+[`PRD.md`](PRD.md), Section 6).
 
-| Input Size (UTF-16 units) | Elapsed Time |
-| --- | --- |
-| `1,000` | `6.42 ms` |
-| `10,000` | `26.95 ms` |
-| `50,000` | `109.07 ms` |
-| `100,000` | `202.30 ms` |
+**Measured on synthetic regression fixtures; real-world accuracy has not yet been established.**
 
-Production build (`pnpm build`) bundle split with lazy-loaded extractors:
-- `index.js`: `253.20 kB` (`84.19 kB` gzip)
-- `worker.js`: `158.34 kB`
-- `docx` chunk (lazy): `300.42 kB`
-- `pdf` chunk (lazy): `519.10 kB`
+## Privacy & security model
 
-## Privacy Model
+- 100% in-browser execution — main thread plus one Web Worker. No backend, no API, no
+  third-party LLM calls, zero telemetry.
+- Strict Content-Security-Policy (`object-src 'none'`, `base-uri 'none'`, `form-action 'none'`,
+  `connect-src 'self'`), enforced at build and deploy time, not just documented.
+- No `innerHTML`, `eval`, or dynamic code execution on any user- or source-derived text anywhere
+  in the codebase.
+- Raw uploaded binary files are never written to `localStorage`.
 
-- 100% local in-browser execution (main thread + Web Worker).
-- Zero telemetry, zero analytics, zero backend APIs, and zero external LLM calls.
-- Accepted session state is stored **unencrypted** in `localStorage` (`briefready:session:v1`, capped at `50,000` UTF-16 code units) in the user's browser profile until **Clear saved data** is clicked.
-- Raw uploaded binary files are never persisted to `localStorage`.
-- Multi-user collaboration, accounts, cross-device sync, and team sharing are future architecture, not current functionality.
+Full detail in [`ARCHITECTURE.md`](ARCHITECTURE.md) §5 and [`SECURITY.md`](SECURITY.md).
 
-## Local Setup & Verification
+## Getting started
 
 Requirements: Node.js 24.x and pnpm 12.25.1.
 
@@ -86,31 +104,48 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Run the full verification suite:
+Full verification suite:
 
 ```sh
-pnpm verify
-CI=true pnpm test:e2e
+pnpm verify              # lint + typecheck + test + judging build + cleanup + security checks
+CI=true pnpm test:e2e    # Playwright (requires an unrestricted browser-launch environment)
 ```
 
-Individual checks:
-
-```sh
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build:judging
-node scripts/check-cleanup.mjs
-pnpm check:security
-```
+Individual checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build:judging`,
+`node scripts/check-cleanup.mjs`, `pnpm check:security`.
 
 ## Deployment
 
-Static deployment configuration is provided in [`netlify.toml`](netlify.toml) with SPA/page route rewrites (`/about`, `/privacy`, `/terms`, `/help`), an explicit `404.html` fallback (`status = 404`), and strict CSP (`frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). Serve `dist/` over HTTP rather than `file://`.
+Static hosting configuration is provided in [`netlify.toml`](netlify.toml): SPA route rewrites,
+an explicit 404 fallback, and the same strict CSP used in development. Serve `dist/` over HTTP —
+not `file://`.
 
-## Documentation & Notices
+## Documentation
 
-- Demo script: [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md)
-- Known limitations: [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md)
-- License: [`LICENSE`](LICENSE) (MIT)
-- Third-party notices & AI use: `public/THIRD-PARTY-NOTICES.txt`, `docs/AI-USE.md`
+| Document | Covers |
+|---|---|
+| [`PRD.md`](PRD.md) | Problem, users, scope, requirements, measured results, roadmap |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | System design, data flow, module map, security, scalability |
+| [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | Color, type, shape, and motion tokens for the workspace UI |
+| [`AI-AGENTS.md`](AI-AGENTS.md) | How AI coding agents were used to build this project |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose and verify a change |
+| [`SECURITY.md`](SECURITY.md) | Security model, what's verified, what's explicitly out of scope |
+| [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md) | Walkthrough script for live demonstration |
+| [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | Known limitations, stated plainly |
+| [`docs/AI-USE.md`](docs/AI-USE.md) | Canonical, dated AI-assistance change log |
+
+## Known limitations
+
+Stated once here; detailed in [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md):
+
+1. Deterministic rules, not generative AI — unconfigured phrasing stays unresolved rather than
+   guessed.
+2. The `general` pack is intentionally narrower than `website`.
+3. No OCR — scanned/image-only PDFs are not supported yet.
+4. Local-only persistence; no cross-device sync.
+5. Readiness and completeness measure configured-decision coverage only — not legal, financial,
+   or technical sign-off.
+
+## License
+
+[MIT](LICENSE). Third-party notices: [`public/THIRD-PARTY-NOTICES.txt`](public/THIRD-PARTY-NOTICES.txt).
