@@ -31,7 +31,7 @@ test('J2 judging keyboard tabs and manually edited brief',async({page})=>{
  await page.locator('#analyze').focus();await page.keyboard.press('Enter');
  await expect(page.locator('.settled-count')).toHaveText('1/7');
  await page.locator('#tab-review').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#tab-brief')).toBeFocused();
- await page.locator('#brief-text').fill('Manual draft');await expect(page.locator('#brief-edit-status')).toContainText('Filled by you');
+ await page.getByText('Copy or edit a free-form draft',{exact:true}).click();await page.locator('#brief-text').fill('Manual draft');await expect(page.locator('#brief-edit-status')).toContainText('Filled by you');
  await expect(page.locator('.settled-count')).toHaveText('1/7');
 });
 test('J3 judging axe across blocked, edited, expanded questions and patch',async({page})=>{
@@ -40,7 +40,7 @@ test('J3 judging axe across blocked, edited, expanded questions and patch',async
  await enterRequest(page,REQUEST_TEXT);await page.locator('#analyze').click();await expect(page.locator('.settled-count')).toHaveText('1/7');
  await page.route('**/__qa-axe.js',route=>route.fulfill({contentType:'application/javascript',body:axe.source}));await page.addScriptTag({url:'/__qa-axe.js'});
  const scan=async()=>{const r=await page.evaluate(async()=>{const w=window as typeof window&{axe:typeof axe};return w.axe.run();});expect(r.violations).toEqual([]);};
- await scan();await page.locator('#tab-brief').click();await page.locator('#brief-text').fill('Manual note');await scan();
+ await scan();await page.locator('#tab-brief').click();await page.getByText('Copy or edit a free-form draft',{exact:true}).click();await page.locator('#brief-text').fill('Manual note');await scan();
  await page.locator('#tab-questions').click();await page.getByRole('button',{name:'Show all 7 questions'}).click();await scan();
  await page.locator('#client-reply').fill(REPLY_TEXT);await page.locator('#reply-client').check();await page.locator('#reply-owner').check();await page.locator('#apply-reply').click();await expect(page.locator('.settled-count')).toHaveText('4/7');await scan();
 });
