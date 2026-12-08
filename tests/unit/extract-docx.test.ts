@@ -195,14 +195,14 @@ describe('DOCX local file extraction via Mammoth extractRawText', () => {
     expect(arrayBufferSpy).not.toHaveBeenCalled();
   });
 
-  it('rejects DOCX extracted text exceeding 20,000 UTF-16 characters without truncation', async () => {
-    // Mammoth appends "\n\n" to the paragraph, so 19,999 chars + "\n\n" = 20,001 UTF-16 units.
-    const buffer = makeDocx(['a'.repeat(19_999)]);
-    await expect(extractFile(makeFile('too-long.docx', buffer))).rejects.toThrow(/20,001.*20,000/);
+  it('rejects DOCX extracted text exceeding 50,000 UTF-16 characters without truncation', async () => {
+    // Mammoth appends "\n\n" to the paragraph, so 49,999 chars + "\n\n" = 50,001 UTF-16 units.
+    const buffer = makeDocx(['a'.repeat(49_999)]);
+    await expect(extractFile(makeFile('too-long.docx', buffer))).rejects.toThrow(/50,001.*50,000/);
 
-    const exact = makeDocx(['a'.repeat(19_998)]);
+    const exact = makeDocx(['a'.repeat(49_998)]);
     const ok = await extractFile(makeFile('exact.docx', exact));
-    expect(ok.text).toHaveLength(20_000);
+    expect(ok.text).toHaveLength(50_000);
   });
 
   it('supports TXT and MD through unified extractFile without regressions', async () => {

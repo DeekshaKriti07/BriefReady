@@ -83,12 +83,12 @@ export function startApp(shell: string): void {
 
   const refreshReply = () => {
     const total = (session?.analysis.source.length ?? 0) + 1 + reply.value.length;
-    get('#reply-counter').textContent = `${reply.value.length.toLocaleString('en-US')} reply characters · ${total.toLocaleString('en-US')} / 20,000 combined`;
-    apply.disabled = busy || !fresh() || !reply.value.trim() || !replyClient.checked || total > 20000;
+    get('#reply-counter').textContent = `${reply.value.length.toLocaleString('en-US')} reply characters · ${total.toLocaleString('en-US')} / 50,000 combined`;
+    apply.disabled = busy || !fresh() || !reply.value.trim() || !replyClient.checked || total > 50000;
     get('#reply-hint').textContent = !fresh()
       ? 'The request changed. Clarify again before applying a reply.'
-      : total > 20000
-        ? 'Combined text exceeds 20,000 characters.'
+      : total > 50000
+        ? 'Combined text exceeds 50,000 characters.'
         : !replyClient.checked
           ? 'Declare that this reply was written by the client.'
           : !reply.value.trim()
@@ -133,7 +133,7 @@ export function startApp(shell: string): void {
   const editor = createEditor(
     get('#editor'),
     text => {
-      get('#char-count').textContent = `${text.length.toLocaleString('en-US')} / 20,000`;
+      get('#char-count').textContent = `${text.length.toLocaleString('en-US')} / 50,000`;
       onManualSourceEdit();
     },
     id => {
@@ -637,7 +637,7 @@ export function startApp(shell: string): void {
     get<HTMLInputElement>('#reference-date').value = saved.options.referenceDate ?? '';
     if (saved.sourceText) {
       setEditorProgrammatically(saved.sourceText);
-      get('#char-count').textContent = `${saved.sourceText.length.toLocaleString('en-US')} / 20,000`;
+      get('#char-count').textContent = `${saved.sourceText.length.toLocaleString('en-US')} / 50,000`;
     }
     if (saved.baseAnalysis && saved.analysis) {
       session = {

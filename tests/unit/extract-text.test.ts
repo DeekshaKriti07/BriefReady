@@ -111,13 +111,13 @@ describe('TXT and MD local file extraction', () => {
     expect(() => extractTextBytes('binary.txt', new Uint8Array([0x77, 0x65, 0x00, 0x62]))).toThrow(/binary/i);
   });
 
-  it('accepts exactly 20,000 characters and rejects >20,000 characters without truncation', () => {
-    const exact = 'a'.repeat(20_000);
+  it('accepts exactly 50,000 characters and rejects >50,000 characters without truncation', () => {
+    const exact = 'a'.repeat(50_000);
     const ok = extractTextBytes('exact.txt', encoder.encode(exact));
-    expect(ok.text).toHaveLength(20_000);
+    expect(ok.text).toHaveLength(50_000);
 
-    const over = 'a'.repeat(20_001);
-    expect(() => extractTextBytes('over.txt', encoder.encode(over))).toThrow(/20,001.*20,000/);
+    const over = 'a'.repeat(50_001);
+    expect(() => extractTextBytes('over.txt', encoder.encode(over))).toThrow(/50,001.*50,000/);
 
     expect(() => extractTextBytes('huge.txt', new Uint8Array(1_000_001))).toThrow(/too large/i);
   });

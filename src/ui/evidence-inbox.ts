@@ -7,7 +7,7 @@ export function sanitizeFilename(name:string):string{
 }
 export function mayUseEvidence(entry:InboxEntry):boolean{
  const elig=entry.eligibility??(entry.reviewed?'accepted':'pending_review');
- return Boolean(entry.extraction&&!entry.error&&entry.reviewed&&elig==='accepted'&&entry.text.trim()&&entry.text.length<=20000);
+ return Boolean(entry.extraction&&!entry.error&&entry.reviewed&&elig==='accepted'&&entry.text.trim()&&entry.text.length<=50000);
 }
 export function createEvidenceInbox(onUse:(entry:InboxEntry)=>boolean){
  const host=get('#evidence-inbox'),list=get('#inbox-list'),status=get('#inbox-status');let nextId=0;const entries:InboxEntry[]=[];
@@ -26,7 +26,7 @@ export function createEvidenceInbox(onUse:(entry:InboxEntry)=>boolean){
     const extraction=entry.extraction;const pair=node('div','claim-grid');const original=node('section','claim-card');original.append(node('h4','','Original file'),node('p','',`${safeName} · ${entry.size.toLocaleString('en-US')} bytes · ${extraction.format.toUpperCase()}`),node('p','brief-note',`Method: ${extraction.method}${extraction.metadata.pageCount?' · '+extraction.metadata.pageCount+' pages':''}. Document formatting is not evidence. This view does not embed active document content.`));
     if(entry.file){if(!entry.url)entry.url=URL.createObjectURL(entry.file);const download=node('a','local-file-link','Open/download original locally');download.href=entry.url;download.download=safeName;original.append(download);}
     const initial=node('details','trace');initial.append(node('summary','','Original extraction (before your corrections)'));const raw=node('pre','original-extraction',extraction.text);initial.append(raw);original.append(initial);
-    const review=node('section','claim-card');const label=node('label','field-label','Review or correct extracted text');const text=node('textarea');text.id=`${entry.id}-text`;label.htmlFor=text.id;text.value=entry.text;text.rows=8;text.maxLength=20000;text.setAttribute('aria-describedby',state.id);
+    const review=node('section','claim-card');const label=node('label','field-label','Review or correct extracted text');const text=node('textarea');text.id=`${entry.id}-text`;label.htmlFor=text.id;text.value=entry.text;text.rows=8;text.maxLength=50000;text.setAttribute('aria-describedby',state.id);
     const consent=node('input');consent.type='checkbox';consent.id=`${entry.id}-reviewed`;consent.checked=entry.reviewed&&elig==='accepted';const consentLabel=node('label','check-label');consentLabel.htmlFor=consent.id;consentLabel.append(consent,node('span','','I reviewed this wording against the original, including any corrections.'));
     const apply=node('button','','Use reviewed text · replace request');apply.type='button';apply.id=`${entry.id}-use`;apply.disabled=!mayUseEvidence(entry);
     const rejectBtn=node('button','secondary-button','Reject file');rejectBtn.type='button';rejectBtn.id=`${entry.id}-reject`;

@@ -31,7 +31,7 @@ describe('local-only source policy and hostile literal text',()=>{
   expect(result.gate).toBe('BLOCKED');
  });
  it('rejects oversized input and oversized combined replies',()=>{
-  expect(()=>analyze('x'.repeat(20001))).toThrow();
-  expect(()=>applyPatch({source:'x'.repeat(19999),reply:'xx',replyAuthor:'client',options:{},readByYouIds:[],declareReplyContentOwner:false})).toThrow(/20,000/);
+  expect(()=>analyze('x'.repeat(50001))).toThrow();
+  expect(()=>applyPatch({source:'x'.repeat(49999),reply:'xx',replyAuthor:'client',options:{},readByYouIds:[],declareReplyContentOwner:false})).toThrow(/50,000/);
  });
 });

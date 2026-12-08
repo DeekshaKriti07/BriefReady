@@ -38,10 +38,10 @@ describe('M3 patch boundaries and review controls — synthetic mechanism tests,
  it('rejects an undeclared reply author',()=>{
   expect(()=>applyPatch({...input,replyAuthor:'not-declared'})).toThrow('client');
  });
- it('rejects empty replies and a combined source longer than 20,000 UTF-16 units',()=>{
+ it('rejects empty replies and a combined source longer than 50,000 UTF-16 units',()=>{
   expect(()=>applyPatch({...input,reply:' \n '})).toThrow();
-  expect(()=>applyPatch({...input,source:'a'.repeat(19999),reply:'x'})).toThrow('20,000');
-  expect(applyPatch({...input,source:'a'.repeat(19998),reply:'x'}).source).toHaveLength(20000);
+  expect(()=>applyPatch({...input,source:'a'.repeat(49999),reply:'x'})).toThrow('50,000');
+  expect(applyPatch({...input,source:'a'.repeat(49998),reply:'x'}).source).toHaveLength(50000);
  });
  it('retains whitespace verbatim instead of trimming or rewriting client text',()=>{
   const p=applyPatch({...input,source:'  website  ',reply:'  quux\n '});
