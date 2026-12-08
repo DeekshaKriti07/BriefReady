@@ -4,9 +4,9 @@ import {test,expect} from './fixtures';
 // Captures are not visual-diff assertions or proof of accessibility.
 for(const width of [375,768,1440]){
  test(`J visual capture workspace and results at ${width}px`,async({page})=>{
-  await page.setViewportSize({width,height:900});await page.goto('/');
+  await page.setViewportSize({width,height:900});await page.goto('/workspace');
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
-  await expect(page.locator('#build-identity')).toHaveText('BUILD: JUDGING');
+  await expect(page.locator('#workspace-page-title')).toHaveText('A place for the actual words.');
   await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
   mkdirSync('evidence/visual-baselines',{recursive:true});
   await page.screenshot({path:`evidence/visual-baselines/workspace-${width}.png`,fullPage:true,animations:'disabled'});

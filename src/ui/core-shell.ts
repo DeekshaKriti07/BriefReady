@@ -1,15 +1,8 @@
-import {particleHeroShell,marketingEndShell} from './marketing';
 export const coreShell=`
 <a class="skip" href="#workspace">Skip to workspace</a>
-<header class="topbar">
-  <a class="brand" href="#"><img src="/mark.svg" alt="" width="34" height="34" />BriefReady<span class="beta">LOCAL REVIEW</span></a>
-  <nav aria-label="Main navigation"><a href="#workspace" aria-current="page">Workspace</a><a href="#how-it-works">How it works <span aria-hidden="true">↗</span></a></nav>
-  <span class="privacy"><span aria-hidden="true">◇</span> Private by design</span>
-</header>
+<header class="topbar"></header>
 <main>
-  ${particleHeroShell}
-  <div class="eyebrow"><span class="small-rule"></span> LESS GUESSWORK. BETTER BEGINNINGS.</div>
-  <div class="intro"><div><h1>A clearer brief.<br />A better starting point.</h1><p>Turn a client's request into a shared understanding.<br class="desktop" /> Keep what's confirmed. Ask about the rest.</p><div class="hero-actions"><a class="marketing-primary" href="/#workspace" data-site-link>Clarify a request <span aria-hidden="true">↗</span></a><a class="marketing-secondary" href="/#how-it-works" data-site-link>See how it works</a></div></div><div class="local-note"><span class="local-icon" aria-hidden="true">⌘</span><div><strong>Your request stays yours.</strong><span>Local rules. No AI calls.<br />No account. Nothing stored.</span></div></div></div>
+  <div class="workspace-intro"><nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="/" data-site-link>BriefReady</a><span aria-hidden="true">→</span><a href="/start" data-site-link>Get Started</a><span aria-hidden="true">→</span><span aria-current="page">Workspace</span></nav><p class="new-kicker">THE WORKSPACE / REQUEST → EVIDENCE → BRIEF</p><h1 id="workspace-page-title" data-motion="static">A place for the actual words.</h1><p>Keep the source close. Leave the unknowns open.</p></div>
   <aside class="privacy-banner" aria-label="Privacy notice"><strong>Local processing. Your review matters.</strong><span>No account or cloud saving. Session state stays in this browser until cleared; uploaded binary files are never persisted.</span><div class="button-group"><button type="button" class="text-button" id="reopen-onboarding" hidden>Show quick guide</button><button type="button" class="text-button" id="clear-saved-data">Clear saved data</button></div></aside>
   <section id="onboarding-banner" class="onboarding" aria-label="Quick start guide"><div class="section-caption"><strong>First-run guide:</strong><button type="button" class="text-button" id="dismiss-onboarding">Dismiss guide</button></div><ol><li>Paste a request or import a file in the Evidence Inbox and accept its reviewed wording.</li><li>Select Clarify request to inspect Confirmed, Unclear, Missing, and conflict findings.</li><li>Resolve conflicts in the Decision Ledger, apply client replies, and export your brief.</li></ol></section>
   <section class="workspace" id="workspace" aria-labelledby="workspace-title">
@@ -41,8 +34,4 @@ export const coreShell=`
       <p id="reply-error" role="alert" hidden></p>
     </section>
   </section>
-  <section class="process" id="how-it-works" aria-labelledby="process-title"><div class="section-caption"><h2 id="process-title">FROM REQUEST TO READY</h2><span>Clarify before work starts. Not pricing or project management.</span></div><div class="process-grid"><article><span class="number">01 /</span><h3>Read the request</h3><p>Check the original words against a deterministic rule pack.</p></article><article><span class="number">02 /</span><h3>Resolve the unknowns</h3><p>Start with ranked questions. No invented requirements.</p></article><article><span class="number">03 /</span><h3>Start on the same page</h3><p>Readiness is orientation. The blockers decide the gate.</p></article></div></section>
-  <footer><span class="footer-brand">BriefReady <span>Clarity is a good place to start.</span></span><span>Local-first <span class="footer-dot">·</span> Source-bound</span></footer>
-  ${marketingEndShell}
 </main>`;
-

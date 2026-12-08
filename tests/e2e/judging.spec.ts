@@ -8,7 +8,7 @@ async function enterRequest(page:import('@playwright/test').Page,text:string){
  await editor.fill(text);
 }
 test('J1 judging core acceptance and exact export formats',async({page})=>{
- await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-build','core');
+ await page.goto('/workspace');await expect(page.locator('body')).toHaveAttribute('data-build','core');
  await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
  await expect(page.locator('[data-view=compare],[data-view=voice],#cinematic-entrance,#pack,#try-example,#sample-request,#demo-reply,#interpretation-example')).toHaveCount(0);
  await enterRequest(page,REQUEST_TEXT);await page.locator('#analyze').click();
@@ -26,7 +26,7 @@ test('J1 judging core acceptance and exact export formats',async({page})=>{
  expect(jsonDownload.suggestedFilename()).toBe('briefready-analysis.json');
 });
 test('J2 judging keyboard tabs and manually edited brief',async({page})=>{
- await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
+ await page.goto('/workspace');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
  await enterRequest(page,REQUEST_TEXT);
  await page.locator('#analyze').focus();await page.keyboard.press('Enter');
  await expect(page.locator('.settled-count')).toHaveText('1/7');
@@ -36,7 +36,7 @@ test('J2 judging keyboard tabs and manually edited brief',async({page})=>{
 });
 test('J3 judging axe across blocked, edited, expanded questions and patch',async({page})=>{
  test.setTimeout(60000);
- await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
+ await page.goto('/workspace');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
  await enterRequest(page,REQUEST_TEXT);await page.locator('#analyze').click();await expect(page.locator('.settled-count')).toHaveText('1/7');
  await page.route('**/__qa-axe.js',route=>route.fulfill({contentType:'application/javascript',body:axe.source}));await page.addScriptTag({url:'/__qa-axe.js'});
  const scan=async()=>{const r=await page.evaluate(async()=>{const w=window as typeof window&{axe:typeof axe};return w.axe.run();});expect(r.violations).toEqual([]);};
@@ -45,7 +45,7 @@ test('J3 judging axe across blocked, edited, expanded questions and patch',async
  await page.locator('#client-reply').fill(REPLY_TEXT);await page.locator('#reply-client').check();await page.locator('#reply-owner').check();await page.locator('#apply-reply').click();await expect(page.locator('.settled-count')).toHaveText('4/7');await scan();
 });
 test('J4 conflict stays unresolved through worker, UI, questions, export and an independent reply',async({page})=>{
- await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
+ await page.goto('/workspace');await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
  await enterRequest(page,'website. 5 pages. 8 pages.');
  await page.locator('#analyze').click();
  await expect(page.locator('.conflict-card')).toHaveCount(1);

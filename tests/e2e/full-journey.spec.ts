@@ -6,7 +6,7 @@ const CONFLICT_TEXT = 'Build a modern website. 5 pages. 8 pages.';
 
 test('F1 complete end-to-end journey: demo, two-way sync, inbox review, conflict ledger, reply revisions, exports, and persistence', async ({ page }) => {
   test.setTimeout(90000);
-  await page.goto('/');
+  await page.goto('/workspace');
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
 
   // 1. Load guided demo & verify explicit synthetic banner
@@ -118,7 +118,7 @@ test('F1 complete end-to-end journey: demo, two-way sync, inbox review, conflict
 });
 
 test('F2 keyboard-only navigation across workspace, tabs, and decision ledger', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/workspace');
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
 
   await page.locator('.cm-content').focus();
@@ -152,7 +152,7 @@ test('F3 zero outbound data leakage during full session', async ({ page }) => {
     await route.continue();
   });
 
-  await page.goto('/');
+  await page.goto('/workspace');
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
   await page.locator('.cm-content').fill(`Build a website for ${secretMarker}. Need by 20 Dec.`);
   await page.locator('#analyze').click();
@@ -162,7 +162,7 @@ test('F3 zero outbound data leakage during full session', async ({ page }) => {
 
 test('F4 responsive 360px, 768px, 1280px viewports have no horizontal overflow or axe violations', async ({ page }) => {
   test.setTimeout(90000);
-  await page.goto('/');
+  await page.goto('/workspace');
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
   await page.locator('#load-demo').click();
   await expect(page.locator('#results')).toBeVisible();

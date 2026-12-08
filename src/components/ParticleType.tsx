@@ -4,10 +4,10 @@ import type {ParticleTypeHandle,ParticleTypeOptions} from './particle-type-api';
 import './particle-type.css';
 
 export const PARTICLE_TYPE:Omit<ParticleTypeOptions,'text'>={
- particleSize:1.3,density:2,color:'#e9e4ff',highlightColor:'#09066e',highlightMode:'gradient',
+ particleSize:1.3,density:2,color:'#3b354b',highlightColor:'#d9b2bb',highlightMode:'gradient',
  shape:'circle',intro:'spiral',scatter:300,gatherDuration:3000,stagger:900,
  clickBurst:true,burstStrength:2,pointerRepel:36,repelRadius:170,idleDrift:1.6,
- trigger:'mount',fontSize:'clamp(3rem, 13cqw, 9rem)',fontWeight:700,fontFamily:'inherit',glow:true,
+ trigger:'mount',fontSize:'clamp(3rem, 13cqw, 9rem)',fontWeight:700,fontFamily:'inherit',glow:false,
 };
 export function ParticleType({text='BriefReady',paused=false}:{text?:string;paused?:boolean}){
  const box=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),handle=useRef<ParticleTypeHandle|null>(null);

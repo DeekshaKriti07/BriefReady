@@ -13,6 +13,14 @@
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
 [[redirects]]
+  from = "/start"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/workspace"
+  to = "/index.html"
+  status = 200
+[[redirects]]
   from = "/about"
   to = "/index.html"
   status = 200

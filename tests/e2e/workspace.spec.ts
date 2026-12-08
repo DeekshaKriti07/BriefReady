@@ -3,7 +3,7 @@ import {test,expect} from './fixtures';
 const REQUEST_TEXT='Build a modern website quickly';
 const REPLY_TEXT="5 pages: home, about, services, contact, blog. Need by 20 Dec. I'll send text and photos.";
 async function start(page:import('@playwright/test').Page){
- await page.goto('/');
+ await page.goto('/workspace');
  await expect(page.locator('body')).toHaveAttribute('data-worker-ready','true');
  const editor=page.locator('.cm-content');
  await expect(editor).toBeVisible();
