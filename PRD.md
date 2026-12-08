@@ -87,6 +87,8 @@ Benchmarked against a 30-fixture synthetic gold set (`tests/fixtures/gold-set.js
 | Conflict precision / recall | 1.00 / 1.00 |
 | Reply-mapping accuracy | 0.9667 |
 
+Measured on synthetic regression fixtures; real-world accuracy has not yet been established.
+
 Deterministic analysis latency (same test suite, Node/Vitest):
 
 | Input size (UTF-16 units) | Elapsed |
