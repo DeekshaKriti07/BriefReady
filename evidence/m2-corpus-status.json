@@ -1,0 +1,17 @@
+{
+  "status": "BLOCKED",
+  "suppliedItems": 0,
+  "website": 0,
+  "general": 0,
+  "consentVerifiedItems": 0,
+  "devItems": 0,
+  "heldOutItems": 0,
+  "deletion": {
+    "recall": "[TO COLLECT]",
+    "precision": "[TO COLLECT]",
+    "collateralChanges": "[TO COLLECT]"
+  },
+  "falseConfirmedRate": "[TO COLLECT]",
+  "reason": "No consented evaluation corpus supplied. Required: at least 10 well-specified items per pack plus dev/held-out annotations.",
+  "generatedPropertyDataIsCorpus": false
+}
