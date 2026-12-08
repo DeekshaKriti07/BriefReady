@@ -4,43 +4,43 @@
   "slots": [
     {
       "id": "deliverable",
-      "label": "Deliverable",
+      "label": "Deliverable / outcome",
       "weight": 3,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "What are you asking us to deliver?"
+      "question": "What outcome or deliverable are you asking for?"
     },
     {
-      "id": "pages",
-      "label": "Pages",
-      "weight": 3,
+      "id": "audience",
+      "label": "Audience / recipient",
+      "weight": 2,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "Which pages are needed, and how many?"
+      "question": "Who is the target audience or recipient?"
     },
     {
       "id": "features",
-      "label": "Features",
+      "label": "Scope & capabilities",
       "weight": 3,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "Which features must be included?"
+      "question": "Which capabilities or scope items must be included?"
     },
     {
       "id": "contentOwner",
-      "label": "Content owner",
+      "label": "Owner / responsibilities",
       "weight": 2,
       "advisory": false,
       "requiresDeclaration": true,
-      "question": "Who will provide the text and images?"
+      "question": "Who is responsible for providing materials and inputs?"
     },
     {
       "id": "deadline",
-      "label": "Deadline",
+      "label": "Deadline / timing",
       "weight": 3,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "What is the specific deadline?"
+      "question": "What is the specific deadline or timing?"
     },
     {
       "id": "done",
@@ -48,15 +48,39 @@
       "weight": 3,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "What will you check to confirm the work is done?"
+      "question": "What acceptance criteria confirm the work is complete?"
     },
     {
       "id": "budget",
-      "label": "Budget stated",
+      "label": "Budget / commercial constraint",
       "weight": 1,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "Has a budget been stated?"
+      "question": "Has a budget or commercial constraint been stated?"
+    },
+    {
+      "id": "exclusions",
+      "label": "Exclusions",
+      "weight": 1,
+      "advisory": true,
+      "requiresDeclaration": false,
+      "question": "What is explicitly out of scope?"
+    },
+    {
+      "id": "dependencies",
+      "label": "Dependencies",
+      "weight": 1,
+      "advisory": true,
+      "requiresDeclaration": false,
+      "question": "What external dependencies apply?"
+    },
+    {
+      "id": "approvalProcess",
+      "label": "Approval process",
+      "weight": 1,
+      "advisory": true,
+      "requiresDeclaration": false,
+      "question": "Who reviews and approves the final deliverable?"
     },
     {
       "id": "style",
@@ -233,21 +257,28 @@
       "id": "BR-303",
       "status": "ok",
       "blocking": true,
-      "slot": "pages",
+      "slot": "audience",
       "pattern": {
-        "type": "number+noun",
-        "nouns": [
-          "pages",
-          "page"
+        "type": "phrase",
+        "tokens": [
+          "for",
+          "customers"
         ]
-      }
+      },
+      "alternatives": [
+        ["for", "clients"],
+        ["for", "students"],
+        ["for", "patients"],
+        ["for", "employees"],
+        ["for", "internal", "team"]
+      ]
     },
     {
       "id": "BR-304",
       "status": "ok",
       "blocking": true,
       "dependsOn": [
-        "pages",
+        "audience",
         "deadline"
       ],
       "slot": "features",

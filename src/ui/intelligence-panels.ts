@@ -29,7 +29,8 @@ export function renderLedger(
    const radio=node('input');radio.type='radio';radio.name=`decision-${conflict.id}`;radio.value=claim.diagnosticId;radio.id=`choice-${conflict.id}-${idx}`;
    radios.push(radio);
    radioLabel.append(radio,node('span','','Select this claim'));
-   card.append(radioLabel,node('p',active?.selectedDiagnosticId===claim.diagnosticId?'':'unresolved-value',active?.selectedDiagnosticId===claim.diagnosticId?'Currently selected reviewed choice':'Competing claim · not automatically selected'),node('blockquote','source-quote',`“${claim.quote.text}”`));
+   const originLabel=claim.sourceId?`${claim.sourceId}${claim.sourceRole?` (${claim.sourceRole}${claim.filename?`: ${claim.filename}`:''})`:''}`:undefined;
+   card.append(radioLabel,node('p',active?.selectedDiagnosticId===claim.diagnosticId?'':'unresolved-value',active?.selectedDiagnosticId===claim.diagnosticId?'Currently selected reviewed choice':'Competing claim · not automatically selected'),...(originLabel?[node('p','brief-note',`Source: ${originLabel}`)]:[]),node('blockquote','source-quote',`“${claim.quote.text}”`));
    const chip=sourceChip(analysis,claim.diagnosticId,select,provenance);if(chip)card.append(chip);
    claims.append(card);
   }

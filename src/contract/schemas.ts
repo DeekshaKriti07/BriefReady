@@ -15,6 +15,7 @@ export const DiagnosticSchema = z.strictObject({
   currency: z.string().optional(),
   constraint: z.string().optional(),
   line: z.number().int().positive().optional(),
+  sourceId: Id.optional(),
 }).superRefine((d, ctx) => {
   if (d.status === 'error' ? d.quote !== undefined : d.quote === undefined)
     ctx.addIssue({ code: 'custom', path: ['quote'], message: 'Confirmed/Unclear require a quote; Missing must not have one' });
@@ -22,7 +23,13 @@ export const DiagnosticSchema = z.strictObject({
 export const ConflictSchema = z.strictObject({
   id: Id,
   slot: Id,
-  evidence: z.array(z.strictObject({ diagnosticId: Id, quote: QuoteSchema })).min(2),
+  evidence: z.array(z.strictObject({
+    diagnosticId: Id,
+    sourceId: Id.optional(),
+    sourceRole: z.enum(['request', 'attachment', 'reply']).optional(),
+    filename: z.string().optional(),
+    quote: QuoteSchema,
+  })).min(2),
 });
 export const DecisionRecordSchema = z.strictObject({
   id: Id,
@@ -120,11 +127,15 @@ function isDecisionValidForConflict(
   record: z.infer<typeof DecisionRecordSchema>,
   conflict: z.infer<typeof ConflictSchema>,
   source: string,
+  sourceMap?: Map<string, { text: string; eligibility: string }>,
 ): boolean {
   if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote || record.slot !== conflict.slot) {
     return false;
   }
-  if (source.slice(record.quote.start, record.quote.end) !== record.quote.text) {
+  const srcRecord = record.sourceId ? sourceMap?.get(record.sourceId) : undefined;
+  if (srcRecord && srcRecord.eligibility !== 'accepted') return false;
+  const targetText = srcRecord?.text ?? source;
+  if (targetText.slice(record.quote.start, record.quote.end) !== record.quote.text) {
     return false;
   }
   return conflict.evidence.some(
@@ -134,6 +145,7 @@ function isDecisionValidForConflict(
 function validateAnalysisInvariants(
   data: {
     source: string;
+    sources?: Array<{ id: string; text: string; eligibility: string }>;
     diagnostics: z.infer<typeof DiagnosticSchema>[];
     ignored: z.infer<typeof QuoteSchema>[];
     conflicts?: z.infer<typeof ConflictSchema>[];
@@ -148,10 +160,21 @@ function validateAnalysisInvariants(
   settledPath: (string | number)[],
   gatePath: (string | number)[],
 ): void {
-  const spans = [...data.diagnostics.flatMap(d => d.quote ? [d.quote] : []), ...data.ignored];
-  if (spans.some(q => data.source.slice(q.start, q.end) !== q.text || q.end > data.source.length))
+  const sourceMap = data.sources ? new Map(data.sources.map(s => [s.id, s])) : undefined;
+  const resolveText = (sourceId?: string) => (sourceId && sourceMap?.get(sourceId)?.text) ?? data.source;
+  const diagnosticBad = data.diagnostics.some(d => {
+    if (!d.quote) return false;
+    if (d.sourceId && sourceMap?.get(d.sourceId)?.eligibility !== 'accepted') return true;
+    const text = resolveText(d.sourceId);
+    return text.slice(d.quote.start, d.quote.end) !== d.quote.text || d.quote.end > text.length;
+  });
+  if (diagnosticBad || data.ignored.some(q => data.source.slice(q.start, q.end) !== q.text || q.end > data.source.length))
     ctx.addIssue({ code: 'custom', path: ['diagnostics'], message: 'Every quote must equal its exact source substring' });
-  if (data.conflicts?.some(conflict => conflict.evidence.some(item => data.source.slice(item.quote.start, item.quote.end) !== item.quote.text)))
+  if (data.conflicts?.some(conflict => conflict.evidence.some(item => {
+    if (item.sourceId && sourceMap?.get(item.sourceId)?.eligibility !== 'accepted') return true;
+    const text = resolveText(item.sourceId);
+    return text.slice(item.quote.start, item.quote.end) !== item.quote.text;
+  })))
     ctx.addIssue({ code: 'custom', path: ['conflicts'], message: 'Every conflict quote must equal its exact source substring' });
   const latestByConflict = new Map<string, z.infer<typeof DecisionRecordSchema>>();
   for (const record of data.decisionHistory ?? []) {
@@ -162,7 +185,7 @@ function validateAnalysisInvariants(
   }
   for (const [index, conflict] of (data.conflicts ?? []).entries()) {
     const latest = latestByConflict.get(conflict.id);
-    const active = latest && isDecisionValidForConflict(latest, conflict, data.source) ? latest : undefined;
+    const active = latest && isDecisionValidForConflict(latest, conflict, data.source, sourceMap) ? latest : undefined;
     const field = data.brief.fields.find(f => f.slot === conflict.slot);
     if (active) {
       if (field?.status !== 'settled' || field.value !== active.quote!.text || field.evidenceIds.length !== 1 || field.evidenceIds[0] !== active.selectedDiagnosticId) {

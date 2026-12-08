@@ -42,13 +42,15 @@ Client Input / File (.txt, .md, .docx, .pdf)
 
 ## Evaluation & Benchmarks
 
-Measured against the 30-fixture synthetic gold set (`tests/unit/gold-set.test.ts` + `tests/fixtures/gold-set.json`):
+> **Synthetic Accuracy Notice:** Measured on synthetic regression fixtures; real-world accuracy has not yet been established.
+
+Measured against the synthetic datasets (`tests/unit/gold-set.test.ts` + `tests/unit/semantic-paraphrases.test.ts`):
 
 | Metric | Measured Score |
 | --- | --- |
 | Vague-term precision | `0.88` |
 | Vague-term recall | `0.88` |
-| Missing-decision recall | `1.00` |
+| Missing-decision recall | `0.9793` |
 | Conflict precision / recall | `1.00` / `1.00` |
 | Reply-mapping accuracy | `0.9667` |
 
@@ -56,13 +58,14 @@ Measured deterministic analysis latency (`tests/unit/benchmark.test.ts`, Vitest 
 
 | Input Size (UTF-16 units) | Elapsed Time |
 | --- | --- |
-| `1,000` | `7.10 ms` |
-| `10,000` | `34.32 ms` |
-| `50,000` | `230.99 ms` |
-| `100,000` | `346.65 ms` |
+| `1,000` | `6.42 ms` |
+| `10,000` | `26.95 ms` |
+| `50,000` | `109.07 ms` |
+| `100,000` | `202.30 ms` |
 
-Production build (`pnpm build:judging`) bundle split with lazy-loaded extractors:
-- `index.js`: `149.94 kB` (`49.65 kB` gzip)
+Production build (`pnpm build`) bundle split with lazy-loaded extractors:
+- `index.js`: `253.20 kB` (`84.19 kB` gzip)
+- `worker.js`: `158.34 kB`
 - `docx` chunk (lazy): `300.42 kB`
 - `pdf` chunk (lazy): `519.10 kB`
 
@@ -70,7 +73,9 @@ Production build (`pnpm build:judging`) bundle split with lazy-loaded extractors
 
 - 100% local in-browser execution (main thread + Web Worker).
 - Zero telemetry, zero analytics, zero backend APIs, and zero external LLM calls.
+- Accepted session state is stored **unencrypted** in `localStorage` (`briefready:session:v1`, capped at `50,000` UTF-16 code units) in the user's browser profile until **Clear saved data** is clicked.
 - Raw uploaded binary files are never persisted to `localStorage`.
+- Multi-user collaboration, accounts, cross-device sync, and team sharing are future architecture, not current functionality.
 
 ## Local Setup & Verification
 

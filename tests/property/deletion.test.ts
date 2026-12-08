@@ -11,7 +11,7 @@ for(const pack of ['website','general'] as const){
     fc.assert(fc.property(atoms,fc.boolean(),(a,reverse)=>{
       let clauses=[
         {slot:'deliverable',text:'website'},
-        {slot:'pages',text:`${a.pages} pages`},
+        pack==='website'?{slot:'pages',text:`${a.pages} pages`}:{slot:'audience',text:'for customers'},
         {slot:'features',text:`features: qfeature${a.nonce} + zfeature${a.nonce}`},
         {slot:'contentOwner',text:`I'll send qcontent${a.nonce}`},
         {slot:'deadline',text:`Need by ${a.day} Dec`},
