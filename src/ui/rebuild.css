@@ -62,6 +62,30 @@ body[data-build=core] .document-helper{margin:8px 0 0;font-size:12px;color:var(-
 body[data-build=core] .document-inspector{min-height:0;padding:14px 16px;margin-top:12px}
 body[data-build=core] .document-caption{font-size:12px;color:var(--muted,#382b39);margin-top:14px}
 @media(max-width:680px){body[data-build=core] .document-study{margin:28px 0 0;padding:16px}body[data-build=core] .document-object{height:auto;min-height:165px;padding:12px 0 6px}body[data-build=core] .document-caption{font-size:12px}}
+
+/* Usability heuristic system consistency, typography & navigation polish */
+body[data-build=core]{--font-sans:"BriefReady Sans",Arial,sans-serif;--font-serif:Georgia,"Times New Roman",serif;--font-mono:ui-monospace,SFMono-Regular,Consolas,monospace;--r-sm:6px;--r-md:12px;--r-lg:18px;--r-pill:999px;font-family:var(--font-sans)}
+body[data-build=core] .cm-editor,
+body[data-build=core] .position-button{font-family:var(--font-mono)}
+body[data-build=core] .topbar{justify-content:space-between;gap:14px}
+body[data-build=core] .new-nav-host{flex:0 1 auto;margin-left:auto}
+body[data-build=core] .topbar [data-motion-toggle]{min-height:44px;padding:8px 14px;border:1px solid var(--wine);border-radius:var(--r-pill);background:transparent;color:var(--wine);font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer}
+body[data-build=core] .topbar [data-motion-toggle]:hover:not(:disabled){background:var(--pink)}
+body[data-build=core] .topbar [data-motion-toggle]:disabled{opacity:.7;cursor:default}
+@media(max-width:680px){body[data-build=core] .topbar{flex-wrap:wrap;gap:8px}body[data-build=core] .new-nav-host{margin-left:0}body[data-build=core] .topbar [data-motion-toggle]{font-size:12px;padding:8px 11px;min-height:40px}}
+body[data-build=core] .new-hero{min-height:auto;padding-top:40px}
+body[data-build=core] .hero-editorial{padding-bottom:32px}
+body[data-build=core] .art-index{padding-bottom:24px}
+body[data-build=core] .scene-caption,
+body[data-build=core] .hero-bottom,
+body[data-build=core] .hero-bottom a,
+body[data-build=core] .premise-aside,
+body[data-build=core] .new-cta>p,
+body[data-build=core] .brief-note,
+body[data-build=core] .guide-kicker,
+body[data-build=core] .new-footer .footer-intro>.new-kicker,
+body[data-build=core] .new-footer .footer-bottom{font-size:12px}
+body[data-build=core] .hero-bottom a{font-weight:700;text-decoration:underline;text-underline-offset:4px}
 /* Cinematic revision — layout and motion belong to the website, not the editor. */
 body[data-build=core] .topbar .br-logo:after{content:none}
 body[data-build=core] .topbar .br-logo{display:flex;align-items:center;gap:10px}
