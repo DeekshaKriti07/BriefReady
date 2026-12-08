@@ -138,6 +138,16 @@ function renderQuestions(r:Analysis):void{
   if(r.questions.length){const area=node('div','question-export');const label=node('label','field-label','TOP FIVE · COPYABLE QUESTIONS');label.htmlFor='question-copy-text';const text=node('textarea');text.id='question-copy-text';text.readOnly=true;text.value=formatQuestions(r,'chat');text.rows=7;const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');const actions=node('div','question-copy-actions');for(const [format,title] of [['chat','Copy as chat'],['markdown','Copy Markdown'],['text','Copy plain text']] as const){const button=node('button','secondary-button',title);button.type='button';button.id=`copy-questions-${format}`;button.addEventListener('click',()=>{text.value=formatQuestions(r,format);void copy(text,feedback);});actions.append(button);}area.append(label,text,actions,feedback);host.append(area);}
   if(!r.questions.length)host.append(node('p','brief-note','No unanswered configured decision questions. Check any human-read blockers separately.'));
 }
+export function renderScopeChangesPanel(
+  history:readonly SessionRevision[],
+  transitionIndex:number,
+  onSelectTransition:(index:number)=>void,
+  select:(start:number,end:number)=>void,
+  decisionHistory:readonly DecisionRecord[]=[],
+):void{
+  const changes=document.querySelector<HTMLElement>('#panel-changes');
+  if(changes)renderScopeChanges(changes,history,transitionIndex,onSelectTransition,select,decisionHistory);
+}
 export function renderResults(
   r:Analysis,
   select:(start:number,end:number)=>void,

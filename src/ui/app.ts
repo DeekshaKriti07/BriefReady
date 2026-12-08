@@ -15,7 +15,7 @@ import {
   provenanceOnManualEdit,
   provenanceOnPatch,
 } from './provenance';
-import { renderResults,renderPatchSummary } from './results';
+import { renderResults,renderPatchSummary,renderScopeChangesPanel } from './results';
 interface Session {baseAnalysis:Analysis;analysis:Analysis;options:AnalyzeOptions;readIds:string[];revision:number;provenance?:ExtractionProvenance}
 export function startApp(shell:string):void{
   get('#app').innerHTML=shell;
@@ -83,12 +83,17 @@ export function startApp(shell:string):void{
       showError('#error',error);
     }
   };
+  const selectRange=(start:number,end:number)=>{
+    if(session&&fresh())editor.select(start,end);else get('#live-status').textContent='Source changed. Clarify again before selecting evidence.';
+  };
+  const handleSelectTransition=(nextIndex:number)=>{
+    transitionIndex=nextIndex;
+    renderScopeChangesPanel(sessionHistory,transitionIndex,handleSelectTransition,selectRange,decisionHistory);
+  };
   const render=(preserveDraft=false)=>{
     if(!session)return;
-    const expected=session;editor.mark(session.analysis.diagnostics);
-    renderResults(session.analysis,(start,end)=>{
-      if(session===expected&&fresh())editor.select(start,end);else get('#live-status').textContent='Source changed. Clarify again before selecting evidence.';
-    },(id,read)=>{void acknowledge(id,read);},preserveDraft,session.provenance,sessionHistory,transitionIndex,nextIndex=>{transitionIndex=nextIndex;render(true);},decisionHistory,recordDecision);refreshReply();
+    editor.mark(session.analysis.diagnostics);
+    renderResults(session.analysis,selectRange,(id,read)=>{void acknowledge(id,read);},preserveDraft,session.provenance,sessionHistory,transitionIndex,handleSelectTransition,decisionHistory,recordDecision);refreshReply();
   };
   const announce=(r:Analysis,prefix='Analysis complete.')=>{get('#live-status').textContent=`${prefix} ${r.diagnostics.length} diagnostics. ${r.settled} of ${r.total} decisions settled. ${r.gate==='READY'?'READY FOR REVIEW':'BLOCKED'}.`;};
   const showError=(selector:string,error:unknown)=>{get(selector).hidden=false;get(selector).textContent=error instanceof Error?error.message:'The local check failed. Please try again.';};
