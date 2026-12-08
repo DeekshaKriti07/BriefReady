@@ -1,5 +1,24 @@
 import {test,expect} from './fixtures';
 
+test('M0 landing content commits without a footer layout shift',async({page})=>{
+ await page.addInitScript(()=>{
+  (window as unknown as {__briefReadyLayoutShifts:number[]}).__briefReadyLayoutShifts=[];
+  new PerformanceObserver(list=>{
+   for(const entry of list.getEntries()){
+    const shift=entry as PerformanceEntry&{value:number;hadRecentInput:boolean};
+    if(!shift.hadRecentInput)(window as unknown as {__briefReadyLayoutShifts:number[]}).__briefReadyLayoutShifts.push(shift.value);
+   }
+  }).observe({type:'layout-shift',buffered:true});
+ });
+ await page.goto('/');
+ await page.keyboard.press('Escape');
+ await page.locator('#hero-title').waitFor();
+ await page.evaluate(()=>document.fonts.ready);
+ await page.waitForTimeout(500);
+ const cls=await page.evaluate(()=>(window as unknown as {__briefReadyLayoutShifts:number[]}).__briefReadyLayoutShifts.reduce((sum,value)=>sum+value,0));
+ expect(cls).toBeLessThanOrEqual(0.1);
+});
+
 test('M1 opening particle type rasterises locally and landing hero mounts cleanly',async({page})=>{
  await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-site-motion-ready','true');
  await expect(page.locator('.particle-type')).toHaveAttribute('data-sampled','true');

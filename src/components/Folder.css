@@ -135,7 +135,7 @@
 .folder-item {
   z-index: 10;
   width: var(--folder-doc-w);
-  height: var(--folder-doc-h);
+  min-height: var(--folder-doc-h);
   overflow: hidden;
   border-radius: calc(7px * var(--folder-scale));
   background: var(--folder-paper);
@@ -283,7 +283,7 @@
 
 .folder-doc {
   display: flex;
-  height: 100%;
+  min-height: 100%;
   box-sizing: border-box;
   flex-direction: column;
   gap: calc(6px * var(--folder-scale));
@@ -291,15 +291,13 @@
 }
 
 .folder-doc-title {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   margin-bottom: calc(4px * var(--folder-scale));
   color: var(--folder-paper-text);
   font-size: calc(11px * var(--folder-scale));
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .folder-doc-text {

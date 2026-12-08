@@ -1,5 +1,6 @@
 import {createRoot} from 'react-dom/client';
 import {createElement} from 'react';
+import {flushSync} from 'react-dom';
 import {get,node} from './dom';
 import {publicPages,resolveSiteRoute,type PublicRoute} from './public-content';
 import {Landing,Entry} from '../components/story';
@@ -10,16 +11,16 @@ function link(text:string,href:string):HTMLAnchorElement{const anchor=node('a','
 export function mountPublicSite():()=>void{
  const app=get('#app'),workspace=get<HTMLElement>('#app > main');workspace.id='workspace-content';workspace.dataset.routeHidden='';workspace.querySelector(':scope > footer')?.remove();
  const header=get<HTMLElement>('.topbar');header.id='page-top';header.replaceChildren();
- const navHost=node('div','new-nav-host');header.append(navHost);const navRoot=createRoot(navHost);navRoot.render(createElement(PillNavPreview));
+ const navHost=node('div','new-nav-host');header.append(navHost);const navRoot=createRoot(navHost);flushSync(()=>navRoot.render(createElement(PillNavPreview)));
  const start=link('Get Started ↗','/start');start.className='header-start';header.append(start);
  const home=node('main','new-home');home.id='home-content';const entry=node('main','new-entry-page');entry.id='entry-content';const page=node('main','public-page');page.id='public-page';app.append(home,entry,page);
- const homeRoot=createRoot(home,{onUncaughtError:(error)=>{console.error('BriefReady landing render failed',error);home.dataset.renderError=error instanceof Error?error.message:String(error);home.replaceChildren(node('h1','','The page could not finish loading.'),node('p','','Reload to try the website again. Your current workspace remains available in this tab.'),link('Open the workspace ↗','/workspace'));}});homeRoot.render(createElement(Landing));const entryRoot=createRoot(entry);entryRoot.render(createElement(Entry));
+ const homeRoot=createRoot(home,{onUncaughtError:(error)=>{console.error('BriefReady landing render failed',error);home.dataset.renderError=error instanceof Error?error.message:String(error);home.replaceChildren(node('h1','','The page could not finish loading.'),node('p','','Reload to try the website again. Your current workspace remains available in this tab.'),link('Open the workspace ↗','/workspace'));}});const entryRoot=createRoot(entry);flushSync(()=>{homeRoot.render(createElement(Landing));entryRoot.render(createElement(Entry));});
  const skip=get<HTMLAnchorElement>('.skip');
  const footer=node('footer','new-footer');footer.setAttribute('aria-label','Site footer');
- const intro=node('div','footer-intro');intro.append(link('BriefReady','/'),node('p','','Clarity is a good place to start.'),node('span','new-kicker','KEEP THE WORDS. QUESTION THE ASSUMPTIONS.'));
+ const intro=node('div','footer-intro');intro.append(link('BriefReady','/'),node('p','','Clarity is a good place to start.'),node('span','new-kicker','Keep the words. Question the assumptions.'));
  const product=node('nav','footer-links');product.setAttribute('aria-label','Explore');product.append(node('span','new-kicker','EXPLORE'),link('The process','/#story'),link('Get Started','/start'),link('Workspace','/workspace'),link('Help','/help'));
  const policies=node('nav','footer-links');policies.setAttribute('aria-label','About and limitations');policies.append(node('span','new-kicker','GOOD TO KNOW'),link('About','/about'),link('Privacy','/privacy'),link('Usage & limitations','/terms'));
- const notices=node('a','','Third-party notices');notices.href='/THIRD-PARTY-NOTICES.txt';notices.target='_blank';notices.rel='noreferrer';policies.append(notices);
+ const notices=node('a','','Third-party notices (opens in new tab)');notices.href='/THIRD-PARTY-NOTICES.txt';notices.target='_blank';notices.rel='noreferrer';policies.append(notices);
  const bottom=node('div','footer-bottom');bottom.append(node('span','','Evaluation-stage core · local rules · no cloud saving'));
  const motionButton=node('button','','Pause site motion');motionButton.type='button';motionButton.dataset.motionToggle='';motionButton.setAttribute('aria-pressed','false');bottom.append(motionButton);footer.append(intro,product,policies,bottom);app.append(footer);
  const savedScroll=new Map<string,number>();const scrollKey=()=>location.pathname+location.search+location.hash;const previousScrollRestoration=history.scrollRestoration;history.scrollRestoration='manual';

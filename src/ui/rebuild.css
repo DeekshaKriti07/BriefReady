@@ -1,5 +1,5 @@
 /* Selected BriefReady direction. Local fonts, original vector artwork, no external assets. */
-body[data-build=core]{--violet:#3b354b;--wine:#452631;--pink:#d9b2bb;--peach:#eebfa6;--mint:#daebdf;--pear:#dee5b3;--paper:#f7f0eb;--bg:#daebdf;--surface:#f7f0eb;--ink:#3b354b;--muted:#574657;--line:#45263138;--sage:#daebdf;--rose:#d9b2bb;--oat:#eebfa6;--radius:16px;--shadow:0 10px 35px #45263108;background:var(--mint);color:var(--violet);font-family:"BriefReady Sans",Arial,sans-serif;font-size:14px;line-height:1.7}
+body[data-build=core]{--violet:#3b354b;--wine:#452631;--pink:#d9b2bb;--peach:#eebfa6;--mint:#daebdf;--pear:#dee5b3;--paper:#f7f0eb;--bg:#daebdf;--surface:#f7f0eb;--ink:#3b354b;--muted:#382b39;--line:#45263138;--sage:#daebdf;--rose:#d9b2bb;--oat:#eebfa6;--radius:16px;--shadow:0 10px 35px #45263108;background:var(--mint);color:var(--violet);font-family:"BriefReady Sans",Arial,sans-serif;font-size:14px;line-height:1.7}
 html{scroll-padding-top:110px}body[data-build=core] :is(button,a,input,textarea,select,[tabindex]):focus-visible{outline:3px solid var(--wine);outline-offset:5px}body[data-build=core] [hidden],body[data-build=core] [data-route-hidden]{display:none!important}body[data-build=core] .skip{z-index:1500;background:var(--wine);color:var(--peach)}
 body[data-build=core] #app{min-height:100svh}body[data-build=core] #app>main.new-home,body[data-build=core] #app>main.new-entry-page{max-width:none;padding:0;width:100%;margin:0}body[data-build=core] :is(h1,h2,h3,h4){font-family:"BriefReady Sans",Arial,sans-serif;color:inherit}body[data-build=core] em{font-family:Georgia,"Times New Roman",serif;font-weight:400}
 body[data-build=core] .topbar{position:sticky;top:0;z-index:90;display:flex;flex-wrap:nowrap;min-height:84px;padding:13px 4vw;gap:20px;background:#daebdff0;border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}body[data-build=core] .new-nav-host{flex:1;min-width:0}body[data-build=core] .topbar .br-pill-nav{width:max-content;max-width:100%;margin:0;padding:5px 7px;gap:22px;min-height:54px;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}body[data-build=core] .topbar .br-logo{background:transparent;border:0;color:var(--wine);font:500 30px Georgia,serif;min-height:44px;width:auto;gap:9px}body[data-build=core] .topbar .br-logo:after{content:"BriefReady";font:700 22px "BriefReady Sans",Arial,sans-serif;letter-spacing:-1.1px;color:var(--violet)}body[data-build=core] .topbar .br-pill-nav ul{gap:5px;padding:4px;background:var(--violet);border-radius:30px}body[data-build=core] .topbar .br-pill-nav ul a{height:38px;min-height:38px;min-width:75px;display:flex;align-items:center;justify-content:center;border:0;border-radius:25px;color:var(--pink);font-size:11px}body[data-build=core] .topbar .br-nav-face{color:var(--mint)}body[data-build=core] .topbar .br-nav-alt{color:var(--wine)}body[data-build=core] .topbar .br-nav-dot{background:var(--peach);bottom:3px}body[data-build=core] .header-start{font-size:11px;font-weight:750;white-space:nowrap;display:flex;align-items:center;gap:15px;border:1px solid var(--wine);border-radius:25px;padding:11px 19px;color:var(--wine);min-height:44px}body[data-build=core] .header-start:hover{background:var(--pink)}body[data-build=core] .topbar .br-nav-toggle{background:var(--wine);color:var(--peach)}
@@ -28,6 +28,27 @@ body[data-build=core][data-build-target]{padding-top:0}body[data-build=core][dat
 
 body[data-build=core] .workspace-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:12px;font-size:10px;margin-bottom:25px}body[data-build=core] .workspace-breadcrumb a{display:inline-flex;align-items:center;min-height:36px;text-decoration:underline;text-underline-offset:4px}body[data-build=core] .workspace-breadcrumb [aria-current]{background:var(--pink);padding:3px 9px;border-radius:5px}
 @media(max-width:680px){body[data-build=core] .new-hero h1{font-size:clamp(52px,13.6vw,80px)}}
+
+/* Accessibility & WCAG 2.2 AA/AAA refinements */
+body[data-build=core] .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+body[data-build=core] .workspace-breadcrumb{font-size:12px}
+body[data-build=core] .workspace-breadcrumb>:not(:last-child)::after{content:"→";margin-left:12px;color:var(--wine)}
+body[data-build=core] .status-icon.confirmed::before{content:"✓"}
+body[data-build=core] fieldset.reply-declarations{border:0;padding:0;margin:0}
+body[data-build=core] :is(select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea){border-color:#6e525d}
+body[data-build=core] .topbar .br-pill-nav ul a,
+body[data-build=core] .header-start,
+body[data-build=core] .hero-footnote,
+body[data-build=core] .new-kicker,
+body[data-build=core] .reply-heading .eyebrow,
+body[data-build=core] #editor-label,
+body[data-build=core] #request-note,
+body[data-build=core] #draft-note{font-size:12px}
+body[data-build=core] .hero-editorial,
+body[data-build=core] .hero-bottom{position:relative;z-index:2}
+body[data-build=core] .hero-graticule,
+body[data-build=core] .hero-object{z-index:0;pointer-events:none}
+body[data-build=core] .br-specular{background-color:var(--wine,#452631);color:var(--peach,#eebfa6)}
 /* Cinematic revision — layout and motion belong to the website, not the editor. */
 body[data-build=core] .topbar .br-logo:after{content:none}
 body[data-build=core] .topbar .br-logo{display:flex;align-items:center;gap:10px}
