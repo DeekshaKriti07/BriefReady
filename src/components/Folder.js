@@ -2120,6 +2120,7 @@ const Folder = ({ items, label, mode = "flap", variant = "solid", color = "#3d8b
 						"data-folder-item": index,
 						role: interactive ? "button" : undefined,
 						tabIndex: interactive ? 0 : -1,
+						"aria-hidden": interactive ? undefined : "true",
 						onClick: (event) => onItemActivate(event, index),
 						onKeyDown: (event) => {
 							if (!interactive || event.key !== "Enter" && event.key !== " ") return;
