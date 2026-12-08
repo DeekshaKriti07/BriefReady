@@ -6,6 +6,10 @@ import { rank } from '../questions/rank';
 export interface DecisionInput {
   conflictId: string;
   selectedDiagnosticId?: string;
+  rationale?: string;
+  decidedBy?: string;
+  sourceId?: string;
+  now?: () => string;
 }
 
 function quotesMatch(
@@ -141,6 +145,11 @@ export function reviewDecision(
   const revision = maxRevision + 1;
   const id = `${conflict.id}:rev-${revision}`;
 
+  const sourceId = input.sourceId ?? 'src:request:1';
+  const decidedBy = input.decidedBy?.trim() || 'user';
+  const timestamp = (input.now ?? (() => new Date().toISOString()))();
+  const rationale = input.rationale?.trim() ? input.rationale.trim() : undefined;
+
   let nextRecord: DecisionRecord;
   if (input.selectedDiagnosticId !== undefined) {
     const evidence = conflict.evidence.find(item => item.diagnosticId === input.selectedDiagnosticId);
@@ -153,6 +162,11 @@ export function reviewDecision(
       slot: conflict.slot,
       selectedDiagnosticId: evidence.diagnosticId,
       quote: { ...evidence.quote },
+      sourceId,
+      ...(rationale ? { rationale } : {}),
+      decidedBy,
+      timestamp,
+      chosenQuoteRef: { sourceId, quote: { ...evidence.quote } },
       revision,
       ...(previousForConflict ? { previousId: previousForConflict.id } : {}),
       status: 'selected',
@@ -163,6 +177,10 @@ export function reviewDecision(
       id,
       conflictId: conflict.id,
       slot: conflict.slot,
+      sourceId,
+      ...(rationale ? { rationale } : {}),
+      decidedBy,
+      timestamp,
       revision,
       ...(previousForConflict ? { previousId: previousForConflict.id } : {}),
       status: 'cleared',

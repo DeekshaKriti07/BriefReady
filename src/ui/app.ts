@@ -62,13 +62,13 @@ export function startApp(shell:string):void{
     if(value)document.querySelectorAll<HTMLButtonElement>('[id^="record-decision-"]').forEach(btn=>{btn.disabled=true;});
     refreshReply();
   };
-  const recordDecision=(conflictId:string,selectedDiagnosticId?:string)=>{
+  const recordDecision=(conflictId:string,selectedDiagnosticId?:string,rationale?:string)=>{
     if(!engine||busy||!session||!fresh())return;
     const currentActive=activeDecisionForConflict(session.analysis,decisionHistory,conflictId);
     if(selectedDiagnosticId!==undefined&&currentActive?.selectedDiagnosticId===selectedDiagnosticId)return;
     if(selectedDiagnosticId===undefined&&!currentActive)return;
     try{
-      const next=reviewDecision(session.baseAnalysis,decisionHistory,{conflictId,selectedDiagnosticId});
+      const next=reviewDecision(session.baseAnalysis,decisionHistory,{conflictId,selectedDiagnosticId,rationale});
       const latest=next.history[next.history.length-1];
       decisionHistory=next.history;
       if(latest){

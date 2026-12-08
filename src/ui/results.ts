@@ -158,7 +158,7 @@ export function renderResults(
   transitionIndex=0,
   onSelectTransition:(index:number)=>void=()=>{},
   decisionHistory:readonly DecisionRecord[]=[],
-  onDecision?:(conflictId:string,selectedDiagnosticId?:string)=>void,
+  onDecision?:(conflictId:string,selectedDiagnosticId?:string,rationale?:string)=>void,
 ):void{
   get('#results').hidden=false;get('#stale-note').hidden=true;
   get('#review-count').textContent=String(r.diagnostics.length);get('#question-count').textContent=String(r.questions.length);

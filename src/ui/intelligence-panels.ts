@@ -10,7 +10,7 @@ export function renderLedger(
  select:(start:number,end:number)=>void,
  provenance?:ExtractionProvenance,
  decisionHistory:readonly DecisionRecord[]=[],
- onDecision?:(conflictId:string,selectedDiagnosticId?:string)=>void,
+ onDecision?:(conflictId:string,selectedDiagnosticId?:string,rationale?:string)=>void,
 ):void{
  host.replaceChildren(node('h3','','Conflict & Decision Ledger'),node('p','brief-note','Nothing is selected automatically. Both competing quotes remain visible even after you record a reviewed choice.'));
  const feed=conflictFeed(analysis);const notice=node('p',feed.state==='available'?'brief-note':'integration-notice');notice.id='ledger-status';
@@ -34,20 +34,26 @@ export function renderLedger(
    claims.append(card);
   }
   group.append(claims);
+  const ratLabel=node('label','field-label','Optional rationale');const ratInput=node('input');ratInput.type='text';ratInput.id=`rationale-${conflict.id}`;ratLabel.htmlFor=ratInput.id;ratInput.placeholder='Why this claim applies (optional)…';ratInput.maxLength=500;
+  group.append(ratLabel,ratInput);
   const actions=node('div','button-group');
   const recordBtn=node('button','secondary-button','Record reviewed choice');recordBtn.type='button';recordBtn.id=`record-decision-${conflict.id}`;recordBtn.disabled=true;
   for(const radio of radios){radio.addEventListener('change',()=>{recordBtn.disabled=!radios.some(r=>r.checked);});}
-  recordBtn.addEventListener('click',()=>{const selected=radios.find(r=>r.checked)?.value;if(selected)onDecision?.(conflict.id,selected);});
+  recordBtn.addEventListener('click',()=>{const selected=radios.find(r=>r.checked)?.value;if(selected)onDecision?.(conflict.id,selected,ratInput.value);});
   actions.append(recordBtn);
   if(active){
    const clearBtn=node('button','secondary-button','Clear choice');clearBtn.type='button';clearBtn.id=`clear-decision-${conflict.id}`;
-   clearBtn.addEventListener('click',()=>onDecision?.(conflict.id,undefined));
+   clearBtn.addEventListener('click',()=>onDecision?.(conflict.id,undefined,ratInput.value));
    actions.append(clearBtn);
   }
   group.append(actions);
   const conflictHistory=decisionHistory.filter(d=>d.conflictId===conflict.id);
   if(conflictHistory.length){
-   group.append(detail(`Decision history (${conflictHistory.length})`,conflictHistory.map(d=>d.status==='selected'?`rev ${d.revision}: Selected “${d.quote?.text}” [${d.quote?.start}, ${d.quote?.end})`:`rev ${d.revision}: Cleared choice`)));
+   group.append(detail(`Decision history (${conflictHistory.length})`,conflictHistory.map(d=>{
+    const meta=[d.sourceId??'src:request:1',d.decidedBy??'user',d.timestamp??''].filter(Boolean).join(' · ');
+    const rat=d.rationale?` · rationale: ${d.rationale}`:'';
+    return d.status==='selected'?`rev ${d.revision}: Selected “${d.quote?.text}” [${d.quote?.start}, ${d.quote?.end}) (${meta}${rat})`:`rev ${d.revision}: Cleared choice (${meta}${rat})`;
+   })));
   }
   host.append(group);
  }

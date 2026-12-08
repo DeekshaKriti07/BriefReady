@@ -26,6 +26,11 @@ export const DecisionRecordSchema = z.strictObject({
   slot: Id,
   selectedDiagnosticId: Id.optional(),
   quote: QuoteSchema.optional(),
+  sourceId: Id.optional(),
+  rationale: z.string().max(1000).optional(),
+  decidedBy: z.string().min(1).optional(),
+  timestamp: z.string().min(1).optional(),
+  chosenQuoteRef: z.strictObject({ sourceId: Id, quote: QuoteSchema }).optional(),
   revision: z.number().int().positive(),
   previousId: Id.optional(),
   status: z.enum(['selected', 'cleared']),
@@ -189,17 +194,8 @@ function validateAnalysisInvariants(
     ctx.addIssue({ code: 'custom', path: gatePath, message: 'Gate must agree with blocker list' });
 }
 
-export const AnalysisSchema = z.strictObject({
-  source: SourceText, packId: z.enum(['website', 'general']), diagnostics: z.array(DiagnosticSchema),
-  ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
-  settled: Count, total: z.number().int().positive(),
-  blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
-  decisionHistory: z.array(DecisionRecordSchema).optional(),
-}).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
-
-export const ExtractionFormatSchema = z.enum(['txt', 'md', 'docx', 'pdf']);
-export const ExtractionMethodSchema = z.enum(['utf8-text', 'mammoth-raw-text', 'pdfjs-text']);
-export const ExtractionTrustSchema = z.enum(['text-layer', 'ocr-unverified']);
+export const SourceEligibilitySchema = z.enum(['pending_review', 'accepted', 'rejected', 'needs_review']);
+export const SourceRoleSchema = z.enum(['request', 'attachment', 'reply']);
 
 export const PdfPageSpanSchema = z.strictObject({
   page: z.number().int().positive(),
@@ -210,6 +206,31 @@ export const PdfPageSpanSchema = z.strictObject({
   message: 'PDF page end offset must be >= start offset',
   path: ['end'],
 });
+
+export const SourceRecordSchema = z.strictObject({
+  id: Id,
+  role: SourceRoleSchema,
+  filename: z.string().min(1).optional(),
+  format: z.enum(['typed', 'txt', 'md', 'docx', 'pdf']),
+  eligibility: SourceEligibilitySchema,
+  text: z.string(),
+  revisionIntroduced: z.number().int().positive(),
+  pages: z.array(PdfPageSpanSchema).optional(),
+});
+
+export const AnalysisSchema = z.strictObject({
+  source: SourceText, packId: z.enum(['website', 'general']), packVersion: z.string().min(1).optional(),
+  sources: z.array(SourceRecordSchema).optional(),
+  diagnostics: z.array(DiagnosticSchema),
+  ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
+  settled: Count, total: z.number().int().positive(),
+  blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
+  decisionHistory: z.array(DecisionRecordSchema).optional(),
+}).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
+
+export const ExtractionFormatSchema = z.enum(['txt', 'md', 'docx', 'pdf']);
+export const ExtractionMethodSchema = z.enum(['utf8-text', 'mammoth-raw-text', 'pdfjs-text']);
+export const ExtractionTrustSchema = z.enum(['text-layer', 'ocr-unverified']);
 
 export type PdfPageSpan = z.infer<typeof PdfPageSpanSchema>;
 
@@ -317,6 +338,8 @@ export const ReadinessSchema = z.strictObject({
 export const JsonExportSchema = z.strictObject({
   schemaVersion: z.literal('1.2.0'),
   packId: z.enum(['website', 'general']),
+  packVersion: z.string().min(1).optional(),
+  sources: z.array(SourceRecordSchema).optional(),
   source: SourceText,
   readiness: ReadinessSchema,
   blockers: z.array(Id),
@@ -544,6 +567,9 @@ export type Question = z.infer<typeof QuestionSchema>;
 export type PatchResult = z.infer<typeof PatchResultSchema>;
 export type JsonExport = z.infer<typeof JsonExportSchema>;
 export type ExtractionFormat = z.infer<typeof ExtractionFormatSchema>;
+export type SourceEligibility = z.infer<typeof SourceEligibilitySchema>;
+export type SourceRole = z.infer<typeof SourceRoleSchema>;
+export type SourceRecord = z.infer<typeof SourceRecordSchema>;
 export type ExtractionResult = z.infer<typeof ExtractionResultSchema>;
 export type PdfSourceMetadata = z.infer<typeof PdfSourceMetadataSchema>;
 export type ExtractionProvenance = z.infer<typeof ExtractionProvenanceSchema>;

@@ -165,6 +165,8 @@ export function buildJsonExport(
  return JsonExportSchema.parse({
   schemaVersion:'1.2.0',
   packId:validated.packId,
+  ...(validated.packVersion?{packVersion:validated.packVersion}:{}),
+  ...(validated.sources?{sources:validated.sources}:{}),
   source:validated.source,
   readiness:{settled:validated.settled,total:validated.total,gate:validated.gate},
   blockers:validated.blockers,

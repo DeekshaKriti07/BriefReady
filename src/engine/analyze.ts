@@ -75,5 +75,5 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   const settled=brief.fields.filter(f=>f.status==='settled').length;const total=brief.fields.length;
   const conflictedSlots=new Set(conflicts.map(conflict=>conflict.slot));
   const blockers=[...brief.fields.filter(f=>f.status==='unresolved'&&!conflictedSlots.has(f.slot)).map(f=>f.slot),...conflicts.map(conflict=>conflict.id),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
-  return {source,packId:pack.id,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief,conflicts),settled,total,blockers,gate:blockers.length?'BLOCKED':'READY'};
+  return {source,packId:pack.id,packVersion:pack.version,diagnostics:verified,ignored,conflicts,brief,questions:rank(pack,verified,brief,conflicts),settled,total,blockers,gate:blockers.length?'BLOCKED':'READY'};
 }
