@@ -1,5 +1,6 @@
 import type { Analysis, Brief, Conflict, DecisionRecord } from '../contract/schemas';
 import { loadPack } from '../engine/analyze';
+import { tryAssertEvidence } from '../engine/evidence-guard';
 import { rank } from '../questions/rank';
 
 export interface DecisionInput {
@@ -21,7 +22,9 @@ function isRecordValidForConflict(
 ): boolean {
   if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote) return false;
   if (record.slot !== conflict.slot) return false;
-  if (analysis.source.slice(record.quote.start, record.quote.end) !== record.quote.text) return false;
+  if (!tryAssertEvidence({ id: 'src:active', text: analysis.source, eligibility: 'accepted' }, { sourceId: 'src:active', quote: record.quote })) {
+    return false;
+  }
   const evidenceMatch = conflict.evidence.some(
     item => item.diagnosticId === record.selectedDiagnosticId && quotesMatch(item.quote, record.quote!),
   );

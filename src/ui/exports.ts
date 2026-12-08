@@ -5,6 +5,7 @@ import {
   JsonExportSchema,
 } from '../contract/schemas';
 import type { Analysis, DecisionRecord, ExtractionProvenance, JsonExport } from '../contract/schemas';
+import { tryAssertEvidence } from '../engine/evidence-guard';
 import type { SessionRevision } from '../history/session-history';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated'};
 export interface ReviewedDraftSnapshot {
@@ -40,8 +41,10 @@ function formatReviewedSections(
    return `${label}: ${manual.value.trim()||'To be confirmed'} [Filled by you — not verified evidence]`;
   }
   if(f.status==='settled'){
-   const quotes=f.evidenceIds.map(id=>byId.get(id)?.quote).filter((q):q is NonNullable<typeof q>=>Boolean(q));
-   const loc=quotes.map(q=>`“${q.text}” [${q.start}, ${q.end})`).join(', ');
+   const src={id:'src:active',text:r.source,eligibility:'accepted' as const};
+   const verified=f.evidenceIds.map(id=>byId.get(id)?.quote).filter((q):q is NonNullable<typeof q>=>Boolean(q&&tryAssertEvidence(src,{sourceId:src.id,quote:q})));
+   if(!verified.length)return `${label}: To be confirmed`;
+   const loc=verified.map(q=>`“${q.text}” [${q.start}, ${q.end})`).join(', ');
    return `${label}: ${f.value} [Verified${loc?`: ${loc}`:''}]`;
   }
   return `${label}: To be confirmed`;

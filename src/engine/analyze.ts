@@ -71,7 +71,7 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
   if(urgency?.quote&&dated?.quote)diagnostics.push({id:id('BR-403',dated.quote.start,dated.quote.end),ruleId:'BR-403',slot:'deadline',status:'warning',quote:dated.quote,trace:['Urgency and an explicit date both appear; ask whether these expectations agree.',`Related urgency at [${urgency.quote.start}, ${urgency.quote.end})`],dependencies:[]});
   const verified=verifiedDiagnostics(source,diagnostics);
   const conflicts=detectConflicts(pack,verified);
-  const brief=compile(pack,verified,conflicts);
+  const brief=compile(pack,verified,conflicts,{id:'src:request:1',text:source,eligibility:'accepted'});
   const settled=brief.fields.filter(f=>f.status==='settled').length;const total=brief.fields.length;
   const conflictedSlots=new Set(conflicts.map(conflict=>conflict.slot));
   const blockers=[...brief.fields.filter(f=>f.status==='unresolved'&&!conflictedSlots.has(f.slot)).map(f=>f.slot),...conflicts.map(conflict=>conflict.id),...diagnostics.filter(d=>d.ruleId==='BR-000'&&!d.readByYou).map(d=>d.id)];
