@@ -28,6 +28,7 @@ function formatReviewedSections(
  blockerLines:string[];
  conflictLines:string[];
  revisionLines:string[];
+ sourceLines:string[];
 }{
  const byId=new Map(r.diagnostics.map(d=>[d.id,d]));
  const gateText=r.gate==='READY'?'READY FOR REVIEW':'BLOCKED';
@@ -72,7 +73,8 @@ function formatReviewedSections(
   }
  }
  const revisionLines=revisions.length?revisions.map(rev=>`v${rev.version} (${rev.kind}): ${rev.analysis.settled}/${rev.analysis.total} settled · ${rev.analysis.gate==='READY'?'READY FOR REVIEW':'BLOCKED'}`):[`v1 (analysis): ${r.settled}/${r.total} settled · ${gateText}`];
- return{statusLine,limitationLine,briefLines,freeformText:draft?.freeform,checklistLines,questionLines,blockerLines,conflictLines,revisionLines};
+ const sourceLines=(r.sources?.length?r.sources:[{id:'src:active',role:'request',format:'text',eligibility:'accepted'}]).map(src=>`${src.id} (${src.role}, ${src.format}) — ${src.eligibility}`);
+ return{statusLine,limitationLine,briefLines,freeformText:draft?.freeform,checklistLines,questionLines,blockerLines,conflictLines,revisionLines,sourceLines};
 }
 export function formatReviewedMarkdown(
  r:Analysis,
@@ -97,7 +99,9 @@ export function formatReviewedMarkdown(
   '## Conflict decisions and history',
   ...s.conflictLines.map(line=>line.startsWith('  ')?line:`- ${line}`),'',
   '## Revision summary',
-  ...s.revisionLines.map(line=>`- ${line}`),
+  ...s.revisionLines.map(line=>`- ${line}`),'',
+  '## Sources',
+  ...s.sourceLines.map(line=>`- ${line}`),
  ];
  return `${parts.join('\n')}\n`;
 }
@@ -124,7 +128,9 @@ export function formatReviewedText(
   'CONFLICT DECISIONS AND HISTORY',
   ...s.conflictLines,'',
   'REVISION SUMMARY',
-  ...s.revisionLines,
+  ...s.revisionLines,'',
+  'SOURCES',
+  ...s.sourceLines,
  ];
  return `${parts.join('\n')}\n`;
 }

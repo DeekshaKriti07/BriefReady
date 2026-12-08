@@ -37,7 +37,7 @@
     "build": "pnpm typecheck && vite build",
     "build:judging": "pnpm build --mode judging",
     "preview": "vite preview",
-    "lint": "pnpm typecheck",
+    "lint": "node scripts/lint.mjs && pnpm typecheck",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.particles.json",
     "test": "vitest run",
     "test:core": "vitest run",
@@ -46,6 +46,6 @@
     "test:e2e:judging": "pnpm test:e2e",
     "test:corpus": "node tests/property/corpus-gate.mjs",
     "check:security": "node scripts/check-public-site.mjs",
-    "verify": "pnpm typecheck && pnpm test && pnpm build:judging && node scripts/check-cleanup.mjs && pnpm check:security"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build:judging && node scripts/check-cleanup.mjs && pnpm check:security"
   }
 }

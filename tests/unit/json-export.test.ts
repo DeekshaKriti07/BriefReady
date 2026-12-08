@@ -16,6 +16,14 @@ describe('structured JSON export', () => {
     expect(JsonExportSchema.safeParse(exported).success).toBe(true);
     expect(exported.schemaVersion).toBe('1.2.0');
     expect(exported.packId).toBe('website');
+    expect(exported.packVersion).toBeTruthy();
+    expect(exported.completenessScore).toBe(analysis.completenessScore);
+    const withSources = buildJsonExport({
+      ...analysis,
+      sources: [{ id: 'src:request', role: 'request', format: 'typed', text: example1, eligibility: 'accepted', revisionIntroduced: 1 }],
+    });
+    expect(withSources.sources?.length).toBe(1);
+    expect(withSources.sources?.[0]?.eligibility).toBe('accepted');
     expect(exported.source).toBe(example1);
     expect(exported.sourceProvenance).toBeUndefined();
     expect('sourceProvenance' in JSON.parse(formatAnalysisJson(analysis))).toBe(false);

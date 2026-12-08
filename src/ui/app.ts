@@ -31,7 +31,8 @@ interface Session {
 }
 
 export function startApp(shell: string): void {
-  get('#app').innerHTML=shell;
+  const parsed = new DOMParser().parseFromString(shell, 'text/html');
+  get('#app').replaceChildren(...parsed.body.childNodes);
   let engine: EngineClient | undefined;
   let session: Session | undefined;
   let currentProvenance: ExtractionProvenance | undefined;

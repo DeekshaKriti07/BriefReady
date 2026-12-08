@@ -55,6 +55,9 @@ describe('reviewed Markdown and plain-text exports', () => {
       expect(output).toContain('v1');
       expect(output).toContain('v2');
       expect(output).toContain('v3');
+      expect(output).toContain('src:active');
+      expect(output).toContain('accepted');
+      expect(output).toContain('completenessScore:');
       expect(output).not.toMatch(/\d+%/);
     }
     expect(md).toContain('# BriefReady Reviewed Brief');
