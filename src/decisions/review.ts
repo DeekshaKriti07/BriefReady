@@ -1,5 +1,5 @@
 import type { Analysis, Brief, Conflict, DecisionRecord } from '../contract/schemas';
-import { loadPack } from '../engine/analyze';
+import { computeCompletenessScore, loadPack } from '../engine/analyze';
 import { tryAssertEvidence } from '../engine/evidence-guard';
 import { rank } from '../questions/rank';
 
@@ -118,6 +118,7 @@ export function applyDecisionHistory(
     questions,
     settled,
     total: brief.fields.length,
+    completenessScore: computeCompletenessScore(pack, brief),
     blockers,
     gate: blockers.length ? 'BLOCKED' : 'READY',
     ...(history.length ? { decisionHistory: [...history] } : {}),

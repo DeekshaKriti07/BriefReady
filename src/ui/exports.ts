@@ -31,7 +31,8 @@ function formatReviewedSections(
 }{
  const byId=new Map(r.diagnostics.map(d=>[d.id,d]));
  const gateText=r.gate==='READY'?'READY FOR REVIEW':'BLOCKED';
- const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled`;
+ const scoreText=r.completenessScore!==undefined?` · completenessScore: ${r.completenessScore}/100 (verified required weight / total required weight × 100)`:'';
+ const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled${scoreText}`;
  const limitationLine='Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.';
  const draftBySlot=new Map((draft?.fields??[]).map(f=>[f.slot,f]));
  const briefLines=r.brief.fields.map(f=>{
@@ -166,6 +167,8 @@ export function buildJsonExport(
   schemaVersion:'1.2.0',
   packId:validated.packId,
   ...(validated.packVersion?{packVersion:validated.packVersion}:{}),
+  ...(validated.declaredProjectType?{declaredProjectType:validated.declaredProjectType}:{}),
+  ...(validated.completenessScore!==undefined?{completenessScore:validated.completenessScore}:{}),
   ...(validated.sources?{sources:validated.sources}:{}),
   source:validated.source,
   readiness:{settled:validated.settled,total:validated.total,gate:validated.gate},

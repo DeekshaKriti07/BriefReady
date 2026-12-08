@@ -4,8 +4,9 @@ import { applyPatch } from '../../src/patch/apply';
 describe('client reply to question mapping', () => {
   it('maps one confirmed reply answer to its open question', () => {
     const result = applyPatch({ source: 'website', reply: '5 pages', replyAuthor: 'client' });
-    expect(result.replyMapping).toEqual({
+    expect(result.replyMapping).toMatchObject({
       status: 'mapped',
+      confidence: 'exact',
       mappings: [{ slot: 'pages', questionRuleId: 'BR-303', diagnosticIds: ['BR-303:8:15'] }],
     });
   });
@@ -24,8 +25,9 @@ describe('client reply to question mapping', () => {
 
   it('keeps a warning-only reply ambiguous when it points at several open questions', () => {
     const result = applyPatch({ source: 'website', reply: 'modern quickly', replyAuthor: 'client' });
-    expect(result.replyMapping).toEqual({
+    expect(result.replyMapping).toMatchObject({
       status: 'ambiguous',
+      confidence: 'needs_choice',
       candidateSlots: ['deadline', 'style'],
       diagnosticIds: ['BR-201:8:14', 'BR-203:15:22'],
     });
@@ -69,7 +71,7 @@ describe('client reply to question mapping', () => {
 
   it('keeps unrecognized reply wording unmapped', () => {
     const result = applyPatch({ source: 'website', reply: 'quux', replyAuthor: 'client' });
-    expect(result.replyMapping).toEqual({ status: 'unmapped', diagnosticIds: ['BR-000:8:12'] });
+    expect(result.replyMapping).toMatchObject({ status: 'unmapped', confidence: 'unmapped', diagnosticIds: ['BR-000:8:12'] });
     expect(result.afterSettled).toBe(result.beforeSettled);
   });
 

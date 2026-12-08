@@ -68,6 +68,18 @@ export function renderReplyMapping(host:HTMLElement,before:Analysis|undefined,pa
  host.append(node('p',mapping.status==='mapped'?'brief-note':'unresolved-value',mapping.status==='mapped'?'Mapped by the engine · review the wording and destination question.':mapping.status==='ambiguous'?'Ambiguous · do not treat these as uniquely answered questions.':'Unmapped · no question was assigned by the engine.'));
  const groups=mapping.status==='mapped'?mapping.mappings.map(m=>({slot:m.slot,ids:m.diagnosticIds})): [{slot:mapping.status==='ambiguous'?mapping.candidateSlots.join(', '):'No question',ids:mapping.diagnosticIds}];
  for(const group of groups){const row=node('section','mapping-card');const q=before.questions.find(q=>q.slot===group.slot);row.append(node('h4','',q?.text??slotLabels[group.slot]??group.slot));for(const id of group.ids){const d=patch.analysis.diagnostics.find(d=>d.id===id);if(!d?.quote)continue;row.append(node('blockquote','source-quote',`“${d.quote.text}”`));const chip=sourceChip(patch.analysis,id,select);if(chip)row.append(chip);}host.append(row);}
+ if(mapping.status==='ambiguous'){
+  const chooser=node('section','mapping-card');chooser.id='mapping-needs-choice';
+  chooser.append(node('h4','','Choose which question this reply addresses'));
+  const sel=node('select');sel.id='mapping-choice-slot';sel.setAttribute('aria-label','Select target question');
+  const makeOpt=(txt:string,val:string)=>{const o=node('option','',txt);o.value=val;return o;};
+  sel.append(makeOpt('Keep unresolved (needs clarification)',''));
+  for(const slot of mapping.candidateSlots)sel.append(makeOpt(slotLabels[slot]??slot,slot));
+  const confirmBtn=node('button','secondary-button','Confirm mapping choice');confirmBtn.type='button';confirmBtn.id='confirm-mapping-choice';
+  const msg=node('p','brief-note','');
+  confirmBtn.addEventListener('click',()=>{msg.textContent=sel.value?`Noted for ${slotLabels[sel.value]??sel.value}. Explicit confirmed wording is still required to settle the brief field.`:'Kept unresolved until the client clarifies.';});
+  chooser.append(sel,confirmBtn,msg);host.append(chooser);
+ }
 }
 export function renderScopeChanges(
  host:HTMLElement,

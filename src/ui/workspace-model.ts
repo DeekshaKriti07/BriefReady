@@ -29,9 +29,9 @@ export function conflictFeed(analysis:Analysis):ConflictFeed{
  return valid?{state:'available',conflicts:parsed.data}:{state:'invalid',conflicts:[]};
 }
 const MappingSchema=z.discriminatedUnion('status',[
- z.strictObject({status:z.literal('mapped'),mappings:z.array(z.strictObject({slot:z.string(),questionRuleId:z.string(),diagnosticIds:z.array(z.string()).min(1)})).min(1),unresolved:z.array(z.strictObject({slot:z.string().min(1),diagnosticIds:z.array(z.string()).min(1),reason:z.enum(['ambiguous','conflict'])})).min(1).optional()}),
- z.strictObject({status:z.literal('ambiguous'),candidateSlots:z.array(z.string()).min(1),diagnosticIds:z.array(z.string()).min(1)}),
- z.strictObject({status:z.literal('unmapped'),diagnosticIds:z.array(z.string())}),
+ z.strictObject({status:z.literal('mapped'),confidence:z.enum(['exact','candidate','needs_choice','unmapped']).optional(),reason:z.string().min(1).optional(),mappings:z.array(z.strictObject({slot:z.string(),questionRuleId:z.string(),diagnosticIds:z.array(z.string()).min(1)})).min(1),unresolved:z.array(z.strictObject({slot:z.string().min(1),diagnosticIds:z.array(z.string()).min(1),reason:z.enum(['ambiguous','conflict'])})).min(1).optional()}),
+ z.strictObject({status:z.literal('ambiguous'),confidence:z.enum(['exact','candidate','needs_choice','unmapped']).optional(),reason:z.string().min(1).optional(),candidateSlots:z.array(z.string()).min(1),diagnosticIds:z.array(z.string()).min(1)}),
+ z.strictObject({status:z.literal('unmapped'),confidence:z.enum(['exact','candidate','needs_choice','unmapped']).optional(),reason:z.string().min(1).optional(),diagnosticIds:z.array(z.string())}),
 ]);
 export function replyFeed(patch:PatchOutput,before:Analysis):{state:'unavailable'|'invalid'|'available';mapping?:z.infer<typeof MappingSchema>}{
  const raw=(patch as unknown as Record<string,unknown>).replyMapping;

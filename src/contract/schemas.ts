@@ -105,6 +105,7 @@ export const QuestionSchema = z.strictObject({
 const SourceText = z.string().max(20000, 'Keep the complete request within 20,000 characters.').refine(text => text.trim().length > 0, 'Paste a project request first.');
 export const AnalyzeOptionsSchema = z.strictObject({
   pack: z.enum(['website', 'general']).optional(),
+  declaredProjectType: z.enum(['auto', 'website', 'general']).optional(),
   declaredContentOwner: z.boolean().optional(),
   referenceDate: z.iso.date().optional(),
 });
@@ -220,10 +221,12 @@ export const SourceRecordSchema = z.strictObject({
 
 export const AnalysisSchema = z.strictObject({
   source: SourceText, packId: z.enum(['website', 'general']), packVersion: z.string().min(1).optional(),
+  declaredProjectType: z.enum(['auto', 'website', 'general']).optional(),
   sources: z.array(SourceRecordSchema).optional(),
   diagnostics: z.array(DiagnosticSchema),
   ignored: z.array(QuoteSchema), conflicts: z.array(ConflictSchema), brief: BriefSchema, questions: z.array(QuestionSchema),
   settled: Count, total: z.number().int().positive(),
+  completenessScore: z.number().min(0).max(100).optional(),
   blockers: z.array(Id), gate: z.enum(['READY', 'BLOCKED']),
   decisionHistory: z.array(DecisionRecordSchema).optional(),
 }).superRefine((result, ctx) => validateAnalysisInvariants(result, ctx, ['settled'], ['gate']));
@@ -339,6 +342,8 @@ export const JsonExportSchema = z.strictObject({
   schemaVersion: z.literal('1.2.0'),
   packId: z.enum(['website', 'general']),
   packVersion: z.string().min(1).optional(),
+  declaredProjectType: z.enum(['auto', 'website', 'general']).optional(),
+  completenessScore: z.number().min(0).max(100).optional(),
   sources: z.array(SourceRecordSchema).optional(),
   source: SourceText,
   readiness: ReadinessSchema,
@@ -469,9 +474,26 @@ const UnresolvedReplyMappingSchema = z.strictObject({
   reason: z.enum(['ambiguous', 'conflict']),
 });
 export const ReplyMappingSchema = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('mapped'), mappings: z.array(ReplyQuestionMappingSchema).min(1), unresolved: z.array(UnresolvedReplyMappingSchema).min(1).optional() }),
-  z.strictObject({ status: z.literal('ambiguous'), candidateSlots: z.array(Id).min(1), diagnosticIds: z.array(Id).min(1) }),
-  z.strictObject({ status: z.literal('unmapped'), diagnosticIds: z.array(Id) }),
+  z.strictObject({
+    status: z.literal('mapped'),
+    confidence: z.enum(['exact', 'candidate', 'needs_choice', 'unmapped']).optional(),
+    reason: z.string().min(1).optional(),
+    mappings: z.array(ReplyQuestionMappingSchema).min(1),
+    unresolved: z.array(UnresolvedReplyMappingSchema).min(1).optional(),
+  }),
+  z.strictObject({
+    status: z.literal('ambiguous'),
+    confidence: z.enum(['exact', 'candidate', 'needs_choice', 'unmapped']).optional(),
+    reason: z.string().min(1).optional(),
+    candidateSlots: z.array(Id).min(1),
+    diagnosticIds: z.array(Id).min(1),
+  }),
+  z.strictObject({
+    status: z.literal('unmapped'),
+    confidence: z.enum(['exact', 'candidate', 'needs_choice', 'unmapped']).optional(),
+    reason: z.string().min(1).optional(),
+    diagnosticIds: z.array(Id),
+  }),
 ]);
 
 export const PatchResultSchema = z.strictObject({

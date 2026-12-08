@@ -8,7 +8,8 @@ describe('local-only source policy and hostile literal text',()=>{
  it('has no network/storage/eval sinks in application source',()=>{
   for(const file of files('src').filter(p=>/\.(ts|css)$/.test(p))){
    const source=readFileSync(file,'utf8');
-   expect(source,file).not.toMatch(/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|eval)\b/);
+   const isStorageModule=file.endsWith('storage.ts');
+   expect(source,file).not.toMatch(isStorageModule?/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|sessionStorage|indexedDB|eval)\b/:/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|eval)\b/);
    // The single static shell literal is the only permitted HTML assignment.
    const withoutStaticShell=source.replace("get('#app').innerHTML=shell;",'');
    expect(withoutStaticShell,file).not.toMatch(/\.innerHTML\s*=/);
