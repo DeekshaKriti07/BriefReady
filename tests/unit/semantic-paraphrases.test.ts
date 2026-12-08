@@ -98,7 +98,7 @@ const DEADLINE_CASES: Array<[string, string]> = [
   ['website ready by 20 Dec 2026', '2026-12-20'],
   ['website needed by 15 Jan 2027', '2027-01-15'],
   ['website launch on 15/03/2026', '2026-03-15'],
-  ['website completed by 10/11/2026', '2026-11-10'],
+  ['website completed by 20/11/2026', '2026-11-20'],
   ['website due before 2026-06-30', '2026-06-30'],
   ['website must launch on 14 Feb 2026', '2026-02-14'],
   ['website ready before 05-05-2026', '2026-05-05'],
