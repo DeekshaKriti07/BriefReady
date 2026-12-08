@@ -27,8 +27,7 @@ function isRecordValidForConflict(
   if (record.status !== 'selected' || !record.selectedDiagnosticId || !record.quote) return false;
   if (record.slot !== conflict.slot) return false;
   const diagnostic = analysis.diagnostics.find(item => item.id === record.selectedDiagnosticId);
-  const srcId = record.sourceId ?? diagnostic?.sourceId;
-  const matchedSource = srcId ? analysis.sources?.find(s => s.id === srcId) : undefined;
+  const matchedSource = diagnostic?.sourceId ? analysis.sources?.find(s => s.id === diagnostic.sourceId) : undefined;
   const checkSource = matchedSource
     ? { id: matchedSource.id, text: matchedSource.text, eligibility: matchedSource.eligibility }
     : { id: 'src:active', text: analysis.source, eligibility: 'accepted' as const };
