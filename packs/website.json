@@ -65,7 +65,16 @@
       "advisory": true,
       "requiresDeclaration": false,
       "question": "What does the style wording mean to you?"
-    }
+    },
+    { "id": "cms", "label": "CMS", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "Which CMS or content editing system is needed?" },
+    { "id": "hosting", "label": "Hosting", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "Where will the site be hosted?" },
+    { "id": "domain", "label": "Domain", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "Who owns and configures the domain?" },
+    { "id": "integrations", "label": "Integrations", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "Which third-party integrations are required?" },
+    { "id": "seo", "label": "SEO", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "What SEO requirements apply?" },
+    { "id": "analytics", "label": "Analytics", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "What analytics tracking is needed?" },
+    { "id": "accessibility", "label": "Accessibility", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "What accessibility standard (e.g., WCAG) is targeted?" },
+    { "id": "languages", "label": "Languages", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "Which languages or locales are required?" },
+    { "id": "approvalProcess", "label": "Approval process", "weight": 1, "advisory": true, "requiresDeclaration": false, "question": "Who reviews and signs off on milestones?" }
   ],
   "rules": [
     {
@@ -117,6 +126,27 @@
           "friendly"
         ]
       }
+    },
+    {
+      "id": "BR-207",
+      "status": "warning",
+      "blocking": false,
+      "slot": "style",
+      "pattern": { "type": "phrase", "tokens": ["fast"] }
+    },
+    {
+      "id": "BR-208",
+      "status": "warning",
+      "blocking": false,
+      "slot": "features",
+      "pattern": { "type": "phrase", "tokens": ["etc"] }
+    },
+    {
+      "id": "BR-209",
+      "status": "warning",
+      "blocking": false,
+      "slot": "features",
+      "pattern": { "type": "phrase", "tokens": ["as", "needed"] }
     },
     {
       "id": "BR-203",

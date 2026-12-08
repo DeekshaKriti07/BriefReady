@@ -64,7 +64,7 @@ export function analyze(source:string,options:AnalyzeOptions={}):Analysis{
     let residue:Token[]=[];
     const flush=()=>{const first=residue[0],last=residue.at(-1);if(first&&last){const q=quote(source,first.start,last.end);diagnostics.push({id:id('BR-000',q.start,q.end),ruleId:'BR-000',status:'warning',quote:q,trace:['Unmatched non-filler wording: requires a human read; no field inferred'],dependencies:[],readByYou:false});}residue=[];};
     for(const token of tokens){
-      if(covered.has(token.start)||(pack.filler??[]).includes(token.lower)||['+',',',':','$','£','€'].includes(token.lower)){flush();continue;}
+      if(covered.has(token.start)||(pack.filler??[]).includes(token.lower)||['+',',',':','$','£','€','₹'].includes(token.lower)){flush();continue;}
       residue.push(token);
     }flush();
   }

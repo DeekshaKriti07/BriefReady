@@ -11,6 +11,22 @@ export function canonicalComparisonKey(pack: Pack, diagnostic: Diagnostic): stri
   if (!diagnostic.quote || !diagnostic.slot) return undefined;
   const tokens = words(diagnostic.quote!.text);
   const pattern = pack.rules.find(rule => rule.id === diagnostic.ruleId)?.pattern;
+  if (diagnostic.slot === 'budget') {
+    const numToken = tokens.find(t => /^\d+k?$/.test(t));
+    if (numToken) {
+      const amount = numToken.endsWith('k') ? String(Number(numToken.slice(0, -1)) * 1000) : integerKey(numToken);
+      const currency = tokens.includes('₹') || tokens.includes('inr') || tokens.includes('rupees')
+        ? 'INR'
+        : tokens.includes('$') || tokens.includes('usd') || tokens.includes('dollars')
+          ? 'USD'
+          : tokens.includes('€') || tokens.includes('eur')
+            ? 'EUR'
+            : tokens.includes('£') || tokens.includes('gbp') || tokens.includes('pounds')
+              ? 'GBP'
+              : 'NONE';
+      return `budget:${currency}:${amount}`;
+    }
+  }
   if (pattern?.type === 'number+noun') {
     const number = tokens.findIndex((token, index) => /^\d+$/.test(token) && pattern.nouns.includes(tokens[index + 1] ?? ''));
     if (number >= 0) return `${diagnostic.slot}:${integerKey(tokens[number]!)}`;
