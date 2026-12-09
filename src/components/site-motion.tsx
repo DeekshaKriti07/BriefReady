@@ -6,13 +6,12 @@ import {mountHeadingMotion} from './heading-motion';
 
 /** Fullscreen automatic opening; no replay/skip/play controls. */
 export function mountSiteMotion():()=>void{
- let paused=false,stopTrail:(()=>void)|undefined,headings:ReturnType<typeof mountHeadingMotion>|undefined,disposed=false;
+ let stopTrail:(()=>void)|undefined,headings:ReturnType<typeof mountHeadingMotion>|undefined,disposed=false;
  document.body.dataset.opening=location.pathname==='/'&&!location.hash?'true':'false';
  const motion=matchMedia('(prefers-reduced-motion: reduce)');const app=document.getElementById('app')!;
- const buttons=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-motion-toggle]'));
- const render=()=>{const reduced=motion.matches;document.documentElement.dataset.appMotion=reduced||paused?'paused':'running';if(reduced||paused){stopTrail?.();stopTrail=undefined;}else if(!stopTrail)stopTrail=mountPixelTrail();headings?.refresh();for(const button of buttons){button.disabled=reduced;button.setAttribute('aria-pressed',String(paused||reduced));button.textContent=reduced?'Reduced motion on':paused?'Resume site motion':'Pause site motion';}window.dispatchEvent(new Event('briefready:motion'));};
- const route=()=>headings?.refresh();const toggle=()=>{paused=!paused;render();};for(const b of buttons)b.addEventListener('click',toggle);motion.addEventListener('change',render);window.addEventListener('briefready:route',route);
- let openingCleanup=()=>{};const beginHeadings=()=>{if(disposed)return;headings=mountHeadingMotion(app,()=>paused);render();};
+ const render=()=>{const reduced=motion.matches;document.documentElement.dataset.appMotion=reduced?'paused':'running';if(reduced){stopTrail?.();stopTrail=undefined;}else if(!stopTrail)stopTrail=mountPixelTrail();headings?.refresh();window.dispatchEvent(new Event('briefready:motion'));};
+ const route=()=>headings?.refresh();motion.addEventListener('change',render);window.addEventListener('briefready:route',route);
+ let openingCleanup=()=>{};const beginHeadings=()=>{if(disposed)return;headings=mountHeadingMotion(app,()=>motion.matches);render();};
  if(location.pathname==='/'&&!location.hash){
   const overlay=document.createElement('div');overlay.className='intro-screen';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','BriefReady opening');overlay.tabIndex=-1;
   const host=document.createElement('div');host.className='intro-canvas-host';const header=document.createElement('div');header.className='intro-header';const mark=document.createElement('span');mark.className='intro-logo';mark.textContent='[∕]';const title=document.createElement('span');title.textContent='BRIEFREADY / A CLEARER BEGINNING';header.append(mark,title);
@@ -23,5 +22,5 @@ export function mountSiteMotion():()=>void{
   openingCleanup=()=>{clearTimeout(timer);clearTimeout(fadeTimer);document.removeEventListener('keydown',escape);if(overlay.isConnected){root.unmount();overlay.remove();app.inert=prior;document.body.style.overflow=previous;}};
  }else beginHeadings();
  render();document.body.dataset.siteMotionReady='true';
- return()=>{disposed=true;openingCleanup();motion.removeEventListener('change',render);window.removeEventListener('briefready:route',route);for(const b of buttons)b.removeEventListener('click',toggle);stopTrail?.();headings?.destroy();delete document.body.dataset.siteMotionReady;};
+ return()=>{disposed=true;openingCleanup();motion.removeEventListener('change',render);window.removeEventListener('briefready:route',route);stopTrail?.();headings?.destroy();delete document.body.dataset.siteMotionReady;};
 }

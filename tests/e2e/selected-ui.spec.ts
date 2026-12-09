@@ -66,7 +66,7 @@ test('S4 Voice assistant enforces consent, keeps typing available, and transfers
   await page.locator('#fd-tab-voice').click();
   await expect(page.locator('#fd-panel-voice')).toBeVisible();
   await expect(page.locator('#fd-voice-start')).toBeDisabled();
-  await expect(page.locator('[data-motion-toggle]')).toBeVisible();
+  await expect(page.locator('[data-motion-toggle]')).toHaveCount(0);
 
   await page.locator('#fd-transcript').fill('We need five pages. The deadline is 20 December.');
   await expect(page.locator('#fd-transfer-answer')).toBeDisabled();

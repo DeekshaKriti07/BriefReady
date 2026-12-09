@@ -27,21 +27,23 @@ test('M1 opening particle type rasterises locally and landing hero mounts cleanl
  await page.keyboard.press('Escape');
  await expect(page.locator('#hero-title')).toBeVisible();
 });
-test('M2 reduced motion starts static and follows preference changes',async({page})=>{
+test('M2 reduced motion starts static and follows preference changes without motion toggle',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/');
- await expect(page.locator('[data-motion-toggle]')).toBeDisabled();
+ await expect(page.locator('[data-motion-toggle]')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/Pause site motion|Resume site motion/i})).toHaveCount(0);
+ await expect(page.locator('html')).toHaveAttribute('data-app-motion','paused');
  await expect(page.locator('.heading-spring,.pixel-trail')).toHaveCount(0);
  await page.emulateMedia({reducedMotion:'no-preference'});
- await expect(page.locator('[data-motion-toggle]')).toBeEnabled();
+ await expect(page.locator('html')).toHaveAttribute('data-app-motion','running');
  await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(page.locator('html')).toHaveAttribute('data-app-motion','paused');
  await expect(page.locator('.heading-spring,.pixel-trail')).toHaveCount(0);
 });
-test('M3 global pause and native FAQ keyboard controls preserve heading focus targets',async({page})=>{
+test('M3 motion toggle is absent and native FAQ keyboard controls preserve heading focus targets',async({page})=>{
  await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-site-motion-ready','true');
  await page.keyboard.press('Escape');
- await page.locator('[data-motion-toggle]').click();
- await expect(page.locator('[data-motion-toggle]')).toHaveAttribute('aria-pressed','true');
- await expect(page.locator('.heading-spring,.pixel-trail')).toHaveCount(0);
+ await expect(page.locator('body')).toHaveAttribute('data-opening','false');
+ await expect(page.locator('[data-motion-toggle]')).toHaveCount(0);
  const summary=page.locator('.new-faq details summary').first();await summary.focus();await page.keyboard.press('Space');
  await expect(page.locator('.new-faq details').first()).toHaveAttribute('open','');
  await page.locator('.header-start').click();await expect(page.locator('#entry-content')).toBeVisible();
