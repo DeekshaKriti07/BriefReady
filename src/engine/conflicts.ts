@@ -66,7 +66,7 @@ export function detectConflicts(pack: Pack, diagnostics: Diagnostic[], sources?:
   const bySlot = new Map<string, Diagnostic[]>();
 
   for (const diagnostic of diagnostics) {
-    if (diagnostic.status === 'error' || diagnostic.polarity === 'negated' || (!positiveRules.has(diagnostic.ruleId) && diagnostic.slot !== 'contentOwner') || additiveRules.has(diagnostic.ruleId) || !diagnostic.slot || !diagnostic.quote || (!requiredSlots.has(diagnostic.slot) && diagnostic.slot !== 'contentOwner')) continue;
+    if (diagnostic.status === 'error' || diagnostic.polarity === 'negated' || (!positiveRules.has(diagnostic.ruleId) && diagnostic.slot !== 'contentOwner') || (additiveRules.has(diagnostic.ruleId) && diagnostic.slot !== 'contentOwner') || !diagnostic.slot || !diagnostic.quote || (!requiredSlots.has(diagnostic.slot) && diagnostic.slot !== 'contentOwner')) continue;
     // Features are additive unless directly negated on the same feature target (handled below).
     if (diagnostic.slot === 'features') continue;
     const evidence = bySlot.get(diagnostic.slot) ?? [];

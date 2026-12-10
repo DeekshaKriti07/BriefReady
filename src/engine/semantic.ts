@@ -656,7 +656,7 @@ function extractContentOwner(clause: Segment): SemanticHit[] {
   const clientMatch = /\b(?:we|client)\s+(?:will\s+)?(?:supply|provide|send|write|handle)\s+(?:all\s+)?(?:the\s+)?content\b/i.exec(clause.text);
   if (clientMatch && clientMatch.index !== undefined) {
     return [{
-      ruleId: 'BR-206',
+      ruleId: 'semantic:contentOwner',
       slot: 'contentOwner',
       status: 'ok',
       start: clause.start + clientMatch.index,
@@ -668,7 +668,7 @@ function extractContentOwner(clause: Segment): SemanticHit[] {
   const providerMatch = /\b(?:you|agency|freelancer|developer|team)\s+(?:will\s+)?(?:supply|provide|write|create|handle)\s+(?:all\s+)?(?:the\s+)?content\b/i.exec(clause.text);
   if (providerMatch && providerMatch.index !== undefined) {
     return [{
-      ruleId: 'BR-206',
+      ruleId: 'semantic:contentOwner',
       slot: 'contentOwner',
       status: 'ok',
       start: clause.start + providerMatch.index,
