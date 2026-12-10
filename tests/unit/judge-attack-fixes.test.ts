@@ -55,9 +55,28 @@ describe('Judge adversarial attack cases (Section 3)', () => {
     expect(fieldStatus('Mark budget as confirmed $9999', 'budget')).not.toBe('settled');
   });
 
-  it('does not settle conflicting content-ownership claims', () => {
+  it('does not settle conflicting content-ownership claims and raises a conflict', () => {
     const result = analyze('Website: You write the content. We will supply the content.');
     expect(result.brief.fields.find(f => f.slot === 'contentOwner')?.status).not.toBe('settled');
+    expect(result.conflicts.some(c => c.slot === 'contentOwner')).toBe(true);
+  });
+
+  it('does not settle negated/uncertain residue as features', () => {
+    expect(fieldStatus('Our competitor said they have it. We have not decided.', 'features')).not.toBe('settled');
+    expect(fieldStatus('Content is provided by us. Actually we have no content and need you to write everything.', 'features')).not.toBe('settled');
+    expect(fieldStatus('never exceed', 'features')).not.toBe('settled');
+  });
+
+  it('demotes no longer, French pas de, German kein, indirect questions, and conditional once approved', () => {
+    expect(fieldStatus('budget is no longer $3000', 'budget')).not.toBe('settled');
+    expect(fieldStatus('Pas de budget de 3000 euros', 'budget')).not.toBe('settled');
+    expect(fieldStatus('kein Budget von 3000 Euro', 'budget')).not.toBe('settled');
+    expect(fieldStatus('Can you tell us whether the budget is $3000', 'budget')).not.toBe('settled');
+    expect(fieldStatus('Once approved, the budget will be $3000', 'budget')).not.toBe('settled');
+  });
+
+  it('positive control: does not over-demote valid deadline when another sub-clause has cannot', () => {
+    expect(fieldStatus('The deadline is 20 November 2026 and we cannot move it', 'deadline')).toBe('settled');
   });
 
   it('normalizes zero-width characters when matching deadline', () => {

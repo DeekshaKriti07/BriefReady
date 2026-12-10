@@ -120,6 +120,7 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
         source.slice(clause.start, clause.delimiterEnd),
         match.rule.slot ?? '',
         sem?.polarity,
+        match.start - clause.start,
       );
       if (assertion.nonAssertive) {
         status = 'warning';
