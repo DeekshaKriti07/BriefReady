@@ -1,6 +1,8 @@
 import { it,expect } from 'vitest';
 import { performance } from 'node:perf_hooks';
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { analyze,loadPack } from '../../src/engine/analyze';
 import { compile } from '../../src/compiler/compile';
 // Team-written stress inputs, not consented corpus, measured on the sandbox CPU.
@@ -13,5 +15,5 @@ it('records engine and compile timings at the 20,000 UTF-16 cap',()=>{
   const result=analyze(source);const t=performance.now();compile(loadPack('website'),result.diagnostics);
   samples.sort((a,b)=>a-b);records.push({name,utf16:source.length,runs:samples.length,medianMs:samples[10],p95Ms:samples[18],maxMs:samples.at(-1),compileMs:performance.now()-t});
  }
- writeFileSync('evidence/upgrade-timing.json',JSON.stringify({environment:'Node 24 sandbox; in-process synthetic fixtures; not browser responsiveness or client corpus',records},null,2)+'\n');
+ writeFileSync(join(tmpdir(),'briefready-upgrade-timing.json'),JSON.stringify({environment:'Node 24 sandbox; in-process synthetic fixtures; not browser responsiveness or client corpus',records},null,2)+'\n');
 },30000);
