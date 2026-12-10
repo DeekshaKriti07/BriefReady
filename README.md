@@ -76,8 +76,9 @@ Against a 30-fixture synthetic gold set (`tests/fixtures/gold-set.json`):
 | Conflict precision / recall | 1.00 / 1.00 |
 | Reply-mapping accuracy | 0.9667 |
 
-Deterministic analysis latency scales close to linearly with input size — ~9.5–24 ms at 1,000
-characters, ~198–1,137 ms at 100,000 characters depending on hardware (`tests/unit/benchmark.test.ts`). These are synthetic
+Deterministic analysis latency scales close to linearly with input size — 6.64 ms at 1,000
+characters and 200.17 ms at 100,000 characters (single run of `tests/unit/benchmark.test.ts` on
+Windows 11 ARM64, Node 24.x; hardware-dependent). These are synthetic
 test results, not a field study; no real-user usability data has been collected yet (see
 [`PRD.md`](PRD.md), Section 6).
 
