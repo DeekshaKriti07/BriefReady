@@ -79,6 +79,27 @@ describe('Judge adversarial attack cases (Section 3)', () => {
     expect(fieldStatus('The deadline is 20 November 2026 and we cannot move it', 'deadline')).toBe('settled');
   });
 
+  it('P1: flags budget range "between $2000 and $4000" as Unclear instead of settled', () => {
+    expect(fieldStatus('Budget between $2000 and $4000', 'budget')).not.toBe('settled');
+  });
+
+  it('P1: preserves pages when followed by negated feature "5 pages. No login needed"', () => {
+    expect(fieldStatus('Website with 5 pages. No login needed.', 'pages')).toBe('settled');
+  });
+
+  it('P1: positive control set (10 valid clauses remain settled)', () => {
+    expect(fieldStatus('Build a portfolio website', 'deliverable')).toBe('settled');
+    expect(fieldStatus('We need a 5-page website', 'pages')).toBe('settled');
+    expect(fieldStatus('Website with contact form and blog', 'features')).toBe('settled');
+    expect(fieldStatus('Launch before 2026-12-25', 'deadline')).toBe('settled');
+    expect(fieldStatus('Must be ready by 20 November 2026', 'deadline')).toBe('settled');
+    expect(fieldStatus('Budget is $5,000', 'budget')).toBe('settled');
+    expect(fieldStatus('Budget is ₹25k', 'budget')).toBe('settled');
+    expect(fieldStatus('We need a mobile app for iOS', 'deliverable')).toBe('settled');
+    expect(fieldStatus('Include user authentication and search', 'features')).toBe('settled');
+    expect(fieldStatus('Completed before 25/12/2026', 'deadline')).toBe('settled');
+  });
+
   it('normalizes zero-width characters when matching deadline', () => {
     expect(fieldStatus('dead\u200bline is 2026-12-25', 'deadline')).toBe('settled');
   });
