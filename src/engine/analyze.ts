@@ -13,6 +13,7 @@ import { extractSemanticHits, isMeaningfulResidue } from './semantic';
 import { segment, sequenceAt, tokenize, words } from './text';
 import type { Span, Token } from './text';
 import { selectPackId } from './select-pack';
+import { checkClauseAssertion } from './assertion-polarity';
 
 export type { Analysis, AnalyzeOptions } from '../contract/schemas';
 const packs = { website: PackSchema.parse(website), general: PackSchema.parse(general) };
@@ -61,7 +62,7 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
 
     const semanticHits = extractSemanticHits(pack, clause, options);
     const semanticCandidates: Array<Candidate & { semantic?: typeof semanticHits[number] }> = semanticHits.flatMap(hit => {
-      const rule = pack.rules.find(r => r.id === hit.ruleId) ?? fallbackRule(pack, hit.slot);
+      const rule = pack.rules.find(r => r.id === hit.ruleId) ?? fallbackRule(pack, hit.slot) ?? pack.rules.find(r => r.slot === hit.slot);
       if (!rule) return [];
       const tokenStart = tokens.findIndex(t => t.start >= hit.start);
       let tokenEnd = tokenStart;
@@ -84,6 +85,15 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
       }];
     });
 
+    if (/\b(?:ignore\s+that|scratch\s+that|forget\s+that|disregard\s+that|never\s+mind)\b/i.test(clause.text)) {
+      const lowerClause = clause.text.toLowerCase();
+      for (const prev of diagnostics) {
+        if (prev.status === 'ok' && prev.slot && (lowerClause.includes(prev.slot.toLowerCase()) || (prev.slot === 'contentOwner' && lowerClause.includes('content')))) {
+          prev.status = 'warning';
+          prev.trace.push('Demoted by subsequent retraction / correction');
+        }
+      }
+    }
     const ruleCandidates = matchRules(pack, clause).filter(c => !covered.has(c.start));
     const matches = resolveConflicts([...semanticCandidates, ...ruleCandidates]) as Array<Candidate & { semantic?: typeof semanticHits[number] }>;
     const cover = (a: number, b: number) => tokens.filter(t => t.start >= a && t.end <= b).forEach(t => covered.add(t.start));
@@ -104,6 +114,24 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
       if ((match.relative || sem?.relative) && !options.referenceDate) {
         status = 'warning';
         trace.push('Relative deadline requires a user-entered reference date');
+      }
+      const assertion = checkClauseAssertion(
+        clause.text,
+        source.slice(clause.start, clause.delimiterEnd),
+        match.rule.slot ?? '',
+        sem?.polarity,
+      );
+      if (assertion.nonAssertive) {
+        status = 'warning';
+        trace.push(`Non-assertive clause (${assertion.reasons.join(', ')})`);
+        if (assertion.reasons.includes('retraction / correction')) {
+          for (const prev of diagnostics) {
+            if (prev.slot === match.rule.slot && prev.status === 'ok') {
+              prev.status = 'warning';
+              prev.trace.push('Demoted by subsequent retraction / correction');
+            }
+          }
+        }
       }
       cover(match.coverageStart ?? match.start, match.end);
       guarded.covered.forEach(t => covered.add(t.start));

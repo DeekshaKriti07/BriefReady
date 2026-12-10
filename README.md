@@ -72,12 +72,12 @@ Against a 30-fixture synthetic gold set (`tests/fixtures/gold-set.json`):
 | Metric | Score |
 |---|---|
 | Vague-term precision / recall | 0.88 / 0.88 |
-| Missing-decision recall | 1.00 |
+| Missing-decision recall | 0.9793 |
 | Conflict precision / recall | 1.00 / 1.00 |
 | Reply-mapping accuracy | 0.9667 |
 
-Deterministic analysis latency scales close to linearly with input size — 7 ms at 1,000
-characters, ~347 ms at 100,000 characters (`tests/unit/benchmark.test.ts`). These are synthetic
+Deterministic analysis latency scales close to linearly with input size — ~9.5–24 ms at 1,000
+characters, ~198–1,137 ms at 100,000 characters depending on hardware (`tests/unit/benchmark.test.ts`). These are synthetic
 test results, not a field study; no real-user usability data has been collected yet (see
 [`PRD.md`](PRD.md), Section 6).
 
@@ -85,7 +85,7 @@ test results, not a field study; no real-user usability data has been collected 
 
 ## Privacy & security model
 
-- 100% in-browser execution — main thread plus one Web Worker. No backend, no API, no
+- Local-first in-browser execution — main thread plus one Web Worker. No backend, no database, and no telemetry; the only optional network-capable features are the opt-in Live URL preview (`frame-src https: http:`) and opt-in browser speech recognition (behind explicit per-session consent).
   third-party LLM calls, zero telemetry.
 - Strict Content-Security-Policy (`object-src 'none'`, `base-uri 'none'`, `form-action 'none'`,
   `connect-src 'self'`), enforced at build and deploy time, not just documented.
@@ -127,8 +127,6 @@ not `file://`.
 | [`PRD.md`](PRD.md) | Problem, users, scope, requirements, measured results, roadmap |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | System design, data flow, module map, security, scalability |
 | [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | Color, type, shape, and motion tokens for the workspace UI |
-| [`AI-AGENTS.md`](AI-AGENTS.md) | How AI coding agents were used to build this project |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose and verify a change |
 | [`SECURITY.md`](SECURITY.md) | Security model, what's verified, what's explicitly out of scope |
 | [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md) | Walkthrough script for live demonstration |
 | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | Known limitations, stated plainly |

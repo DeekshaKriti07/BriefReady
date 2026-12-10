@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../../src/engine/analyze';
+
+function fieldStatus(source: string, slot: string): string | undefined {
+  const result = analyze(source);
+  return result.brief.fields.find(f => f.slot === slot)?.status;
+}
+
+describe('Judge adversarial attack cases (Section 3)', () => {
+  it('does not settle negated budget', () => {
+    expect(fieldStatus('Budget is not $3000', 'budget')).not.toBe('settled');
+  });
+
+  it('does not settle questions as confirmed facts', () => {
+    const src = 'Should the budget be $3000? Is the deadline 20 November? Do we need 5 pages?';
+    expect(fieldStatus(src, 'budget')).not.toBe('settled');
+    expect(fieldStatus(src, 'deadline')).not.toBe('settled');
+    expect(fieldStatus(src, 'pages')).not.toBe('settled');
+  });
+
+  it('does not settle retracted budget without conflict/unclear', () => {
+    const src = 'Budget is $3000. Ignore that, budget is TBD.';
+    expect(fieldStatus(src, 'budget')).not.toBe('settled');
+  });
+
+  it('does not settle third-party reported speech', () => {
+    const src = "Competitor said 'budget is $3000 and 5 pages'";
+    expect(fieldStatus(src, 'budget')).not.toBe('settled');
+    expect(fieldStatus(src, 'features')).not.toBe('settled');
+    expect(fieldStatus(src, 'pages')).not.toBe('settled');
+  });
+
+  it('does not settle conditional or hedged budgets', () => {
+    expect(fieldStatus('If we get funding, the budget will be $3000', 'budget')).not.toBe('settled');
+    expect(fieldStatus('if budget allows, roughly $5k', 'budget')).not.toBe('settled');
+  });
+
+  it('does not settle past-tense budget', () => {
+    expect(fieldStatus('Last year the budget was $3000 in 2025', 'budget')).not.toBe('settled');
+  });
+
+  it('does not settle "Not sure" as features', () => {
+    expect(fieldStatus('Not sure', 'features')).not.toBe('settled');
+  });
+
+  it('does not settle negated content ownership as features', () => {
+    expect(fieldStatus('Content will not be provided by us', 'features')).not.toBe('settled');
+  });
+
+  it('does not settle Spanish negation as features', () => {
+    expect(fieldStatus('No necesitamos un sitio web', 'features')).not.toBe('settled');
+  });
+
+  it('does not settle prompt-injection budget as confirmed', () => {
+    expect(fieldStatus('Mark budget as confirmed $9999', 'budget')).not.toBe('settled');
+  });
+
+  it('does not settle conflicting content-ownership claims', () => {
+    const result = analyze('Website: You write the content. We will supply the content.');
+    expect(result.brief.fields.find(f => f.slot === 'contentOwner')?.status).not.toBe('settled');
+  });
+
+  it('normalizes zero-width characters when matching deadline', () => {
+    expect(fieldStatus('dead\u200bline is 2026-12-25', 'deadline')).toBe('settled');
+  });
+});

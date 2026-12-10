@@ -652,6 +652,34 @@ function extractCoordinatedFeatures(tokens: Token[], clause: Segment): SemanticH
   return hits;
 }
 
+function extractContentOwner(clause: Segment): SemanticHit[] {
+  const clientMatch = /\b(?:we|client)\s+(?:will\s+)?(?:supply|provide|send|write|handle)\s+(?:all\s+)?(?:the\s+)?content\b/i.exec(clause.text);
+  if (clientMatch && clientMatch.index !== undefined) {
+    return [{
+      ruleId: 'BR-206',
+      slot: 'contentOwner',
+      status: 'ok',
+      start: clause.start + clientMatch.index,
+      end: clause.start + clientMatch.index + clientMatch[0].length,
+      canonicalValue: 'client',
+      trace: ['semantic:contentOwner:client'],
+    }];
+  }
+  const providerMatch = /\b(?:you|agency|freelancer|developer|team)\s+(?:will\s+)?(?:supply|provide|write|create|handle)\s+(?:all\s+)?(?:the\s+)?content\b/i.exec(clause.text);
+  if (providerMatch && providerMatch.index !== undefined) {
+    return [{
+      ruleId: 'BR-206',
+      slot: 'contentOwner',
+      status: 'ok',
+      start: clause.start + providerMatch.index,
+      end: clause.start + providerMatch.index + providerMatch[0].length,
+      canonicalValue: 'provider',
+      trace: ['semantic:contentOwner:provider'],
+    }];
+  }
+  return [];
+}
+
 export function extractSemanticHits(pack: Pack, clause: Segment, options: { referenceDate?: string }): SemanticHit[] {
   const tokens = tokenize(clause.text, clause.start);
   if (!tokens.length) return [];
@@ -662,6 +690,7 @@ export function extractSemanticHits(pack: Pack, clause: Segment, options: { refe
     ...extractDeadlines(tokens, Boolean(options.referenceDate)),
     ...extractBudgets(tokens, clause),
     ...extractCoordinatedFeatures(tokens, clause),
+    ...extractContentOwner(clause),
   ];
 }
 
