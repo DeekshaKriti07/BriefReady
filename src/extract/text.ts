@@ -42,7 +42,7 @@ export function assertFileSizeWithinLimit(byteLength: number): void {
     throw new Error('Selected file is empty. Nothing was loaded.');
   }
   if (byteLength > MAX_FILE_BYTES) {
-    throw new Error('Selected file is too large for the 1 MB / 20,000-character limit. Nothing was loaded.');
+    throw new Error('Selected file is too large for the 1 MB / 50,000-character limit. Nothing was loaded.');
   }
 }
 

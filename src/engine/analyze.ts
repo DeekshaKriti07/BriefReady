@@ -102,7 +102,7 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
       const sem = match.semantic;
       const guarded = guard(pack, match);
       let status: Diagnostic['status'] = (sem?.polarity === 'negated' && sem.slot === 'features')
-        ? 'ok'
+        ? 'warning'
         : (sem?.status === 'warning' || guarded.unclear)
           ? 'warning'
           : (sem?.status ?? match.rule.status);

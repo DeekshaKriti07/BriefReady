@@ -91,7 +91,7 @@ export function detectConflicts(pack: Pack, diagnostics: Diagnostic[], sources?:
   const featurePositive = diagnostics.filter(d => d.slot === 'features' && d.status === 'ok' && d.polarity !== 'negated' && d.quote);
   if (featureNegated.length && featurePositive.length) {
     for (const neg of featureNegated) {
-      const target = (neg.canonicalValue ?? '').replace(/^negated:/, '').trim();
+      const target = (neg.canonicalValue ?? neg.quote!.text.toLowerCase().replace(/^(?:we\s+)?(?:do\s+not|don't|no)\s+(?:need|want|include|add)?\s*(?:a|an|the)?\s*/i, '')).replace(/^negated:/, '').trim();
       if (!target) continue;
       const pos = featurePositive.find(p => p.quote!.text.toLowerCase().includes(target) || (p.canonicalValue ?? '').includes(target));
       if (pos) {

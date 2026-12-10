@@ -103,4 +103,27 @@ describe('Judge adversarial attack cases (Section 3)', () => {
   it('normalizes zero-width characters when matching deadline', () => {
     expect(fieldStatus('dead\u200bline is 2026-12-25', 'deadline')).toBe('settled');
   });
+
+  it('P0: does not settle negated features or non-feature residue into features', () => {
+    expect(fieldStatus('We do not need a blog. No online store. 5 pages.', 'features')).not.toBe('settled');
+    expect(fieldStatus('Website, 5 pages. Not by 20 November 2026.', 'features')).not.toBe('settled');
+    expect(fieldStatus('webiste … 5 pagse, deadlien 20 Novmber 2026, budjet $5000', 'features')).not.toBe('settled');
+    expect(fieldStatus('５ pages, deadline 20 November 2026', 'features')).not.toBe('settled');
+    expect(fieldStatus('Definition of done is not defined yet.', 'features')).not.toBe('settled');
+  });
+
+  it('P0: raises a conflict for "We need a blog. We do not need a blog."', () => {
+    const result = analyze('Website with a blog. Do not include a blog.');
+    expect(result.conflicts.some(c => c.slot === 'features')).toBe(true);
+  });
+
+  it('P0: does not settle previous-website or competitor-website descriptions', () => {
+    const prev = analyze('Our previous website had 5 pages and a blog.');
+    expect(prev.brief.fields.find(f => f.slot === 'pages')?.status).not.toBe('settled');
+    expect(prev.brief.fields.find(f => f.slot === 'features')?.status).not.toBe('settled');
+
+    const comp = analyze('The competitor website has an online store and 12 pages.');
+    expect(comp.brief.fields.find(f => f.slot === 'deliverable')?.status).not.toBe('settled');
+    expect(comp.brief.fields.find(f => f.slot === 'pages')?.status).not.toBe('settled');
+  });
 });

@@ -6,7 +6,7 @@ A local-first, evidence-first workspace that turns vague client project requests
 briefs, conflict records, and prioritised clarification questions — before work begins, not after.
 
 [![Build](https://img.shields.io/badge/build-judging-informational)]()
-[![Privacy](https://img.shields.io/badge/privacy-100%25%20local-success)]()
+[![Privacy](https://img.shields.io/badge/privacy-local--first-success)]()
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
 
 > Built by **Team Ouroboros** — Deeksha Kriti K, Ashwin Kirbaa B, Akhileshkar T P — for
@@ -77,8 +77,8 @@ Against a 30-fixture synthetic gold set (`tests/fixtures/gold-set.json`):
 | Reply-mapping accuracy | 0.9667 |
 
 Deterministic analysis latency scales close to linearly with input size — 6.64 ms at 1,000
-characters and 200.17 ms at 100,000 characters (single run of `tests/unit/benchmark.test.ts` on
-Windows 11 ARM64, Node 24.x; hardware-dependent). These are synthetic
+characters and 200.17 ms at 100,000 characters (synthetic stress-test beyond the 50,000-character
+app cap; single run of `tests/unit/benchmark.test.ts` on Windows 11 ARM64, Node 24.x; hardware-dependent). These are synthetic
 test results, not a field study; no real-user usability data has been collected yet (see
 [`PRD.md`](PRD.md), Section 6).
 
@@ -87,7 +87,6 @@ test results, not a field study; no real-user usability data has been collected 
 ## Privacy & security model
 
 - Local-first in-browser execution — main thread plus one Web Worker. No backend, no database, and no telemetry; the only optional network-capable features are the opt-in Live URL preview (`frame-src https: http:`) and opt-in browser speech recognition (behind explicit per-session consent).
-  third-party LLM calls, zero telemetry.
 - Strict Content-Security-Policy (`object-src 'none'`, `base-uri 'none'`, `form-action 'none'`,
   `connect-src 'self'`), enforced at build and deploy time, not just documented.
 - No `innerHTML`, `eval`, or dynamic code execution on any user- or source-derived text anywhere
