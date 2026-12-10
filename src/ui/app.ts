@@ -5,6 +5,7 @@ import { appendDecision, appendReply, startHistory, type SessionRevision } from 
 import { EngineClient } from '../worker-bridge/client';
 import type { Analysis, AnalyzeOptions, DecisionRecord, ExtractionProvenance, PatchInput, PatchOutput, SourceRecord } from '../contract/schemas';
 import { extractFile } from '../extract/extract';
+import { mountScanlineReveal, type ScanlineRevealController } from './scanline-reveal';
 import { createEditor } from './editor';
 import { get } from './dom';
 import {
@@ -309,6 +310,7 @@ export function startApp(shell: string): void {
   bootWorker();
   retryWorker.addEventListener('click', bootWorker);
 
+  let activeScanline: ScanlineRevealController | null = null;
   const handleIncomingFile = async (file: File): Promise<void> => {
     if (busy) return;
     if (!inbox.canAdd()) {
@@ -316,14 +318,18 @@ export function startApp(shell: string): void {
       return;
     }
     setBusy(true);
+    activeScanline?.dispose();
+    activeScanline = mountScanlineReveal(get('#scanline-host'), file.name);
     get('#live-status').textContent = `Reading ${file.name} locally…`;
     try {
-      const extracted = await extractFile(file);
+      const extracted = await extractFile(file, event => activeScanline?.pushProgress(event));
       get('#error').hidden = true;
       inbox.add(file, extracted);
       get('#live-status').textContent = 'Extraction ready in the inbox. Your current request is unchanged.';
     } catch (error) {
-      inbox.add(file, undefined, error instanceof Error ? error.message : 'Extraction failed.');
+      const msg = error instanceof Error ? error.message : 'Extraction failed.';
+      activeScanline?.fail(msg);
+      inbox.add(file, undefined, msg);
       get('#live-status').textContent = 'File extraction failed. Your current request is unchanged.';
     } finally {
       setBusy(false);

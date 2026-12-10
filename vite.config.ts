@@ -1,7 +1,7 @@
 import {defineConfig} from 'vite';
 import {copyFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-const csp="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+const csp="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src https: http:; object-src 'none'; base-uri 'none'; form-action 'none'";
 const headers={'Content-Security-Policy':csp,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(self), geolocation=()'};
 export default defineConfig({
  base:'/',
