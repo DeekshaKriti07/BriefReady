@@ -139,7 +139,7 @@ describe('Adaption fixture intake', () => {
     expect(seeds.length).toBeGreaterThanOrEqual(24);
     expect(seeds.length).toBeLessThanOrEqual(30);
     expect(bySeed.size).toBe(seeds.length);
-    expect(fixtures('seeds.csv')).toBe([
+    expect(fixtures('seeds.csv').replace(/\r\n/g, '\n')).toBe([
       csvRow('seed_id', 'request', 'reply'),
       ...seeds.map(item => csvRow(item.id, item.source, item.reply ?? '')),
       '',
