@@ -104,3 +104,42 @@ test('D3 Real-user click-through: Compare, Ask for changes (Comment mode), and L
   await expect(page.locator('#mv-ledger-count')).toHaveText('1');
   await expect(page.locator('#mv-mapping-ledger')).not.toContainText('No linked items yet');
 });
+
+test('D4 Sync scroll synchronizes Reference and Delivery iframes when both panes are Anchored', async ({ page }) => {
+  await page.goto('/workspace');
+  await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
+
+  const tallHtml = (label: string) =>
+    `<!doctype html><html><body style="margin:0"><div style="height:2000px;padding:16px">${label}</div></body></html>`;
+
+  await page.locator('#mv-reference-mode').selectOption('html');
+  await page.locator('#mv-reference-file').setInputFiles({
+    name: 'ref.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(tallHtml('Reference')),
+  });
+  await expect(page.locator('#mv-reference-tier')).toHaveText('Anchored');
+
+  await page.locator('#mv-delivery-mode').selectOption('html');
+  await page.locator('#mv-delivery-file').setInputFiles({
+    name: 'del.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(tallHtml('Delivery')),
+  });
+  await expect(page.locator('#mv-delivery-tier')).toHaveText('Anchored');
+  await expect(page.locator('#mv-sync-scroll')).toBeChecked();
+
+  await page.evaluate(() => {
+    const refFrame = document.getElementById('mv-reference-frame') as HTMLIFrameElement;
+    refFrame.contentWindow?.scrollTo(0, 400);
+  });
+
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const delFrame = document.getElementById('mv-delivery-frame') as HTMLIFrameElement;
+        return delFrame.contentWindow?.scrollY ?? 0;
+      }),
+    )
+    .toBeGreaterThan(0);
+});
