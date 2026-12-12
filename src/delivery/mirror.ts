@@ -117,7 +117,7 @@ export function mountMirrorView(
           : 'Browse mode active. Load .zip or .html on both panes to unlock Link mode and Sync scroll.'
         : activeMode === 'pin'
           ? 'Comment mode active. Click either pane to attach a verbatim change request (iframe passthrough blocked).'
-          : 'Link mode active. Select a Reference element, then its Delivery counterpart to link matching parts.';
+          : 'Link mode active: click an item on the left (Reference), then click its match on the right (Delivery).';
   }
 
   function updateTierBadge(side: PaneSide, tier: PrecisionTier): void {

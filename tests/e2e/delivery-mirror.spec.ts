@@ -75,3 +75,32 @@ test('D2 Scanline Reveal shows real extraction readout on file import', async ({
   await expect(page.locator('#scanline-host .scanline-reveal')).toBeVisible();
   await expect(page.locator('#scanline-host .scanline-readout')).toContainText('100%');
 });
+
+test('D3 Real-user click-through: Compare, Ask for changes (Comment mode), and Link mode by visible text', async ({ page }) => {
+  await page.goto('/workspace');
+  await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
+
+  // Click Compare by visible text
+  await page.getByRole('button', { name: 'Compare' }).click();
+
+  // Load both panes
+  await page.locator('#mv-reference-file').setInputFiles('fixtures/delivery-verifier/nested-dist.zip');
+  await expect(page.locator('#mv-reference-tier')).toHaveText('Anchored');
+  await page.locator('#mv-delivery-file').setInputFiles('fixtures/delivery-verifier/booking-renamed.zip');
+  await expect(page.locator('#mv-delivery-tier')).toHaveText('Anchored');
+
+  // Click "Ask for changes" (Comment mode) by visible text
+  await page.getByRole('button', { name: 'Ask for changes' }).click();
+  await page.locator('#mv-delivery-overlay').click({ position: { x: 40, y: 20 } });
+  await expect(page.locator('#mv-pin-composer')).toBeVisible();
+  await page.locator('#mv-pin-text').fill('Fix heading');
+  await page.locator('#mv-pin-save').click();
+  await expect(page.locator('#mv-cr-count')).toHaveText('1');
+
+  // Click "Link" (Link mode) by visible text, pick Reference then Delivery
+  await page.getByRole('button', { name: 'Link' }).click();
+  await page.locator('#mv-reference-overlay').click({ position: { x: 40, y: 20 } });
+  await page.locator('#mv-delivery-overlay').click({ position: { x: 40, y: 20 } });
+  await expect(page.locator('#mv-ledger-count')).toHaveText('1');
+  await expect(page.locator('#mv-mapping-ledger')).not.toContainText('No linked items yet');
+});
