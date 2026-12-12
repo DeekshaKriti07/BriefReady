@@ -74,7 +74,7 @@ export function mountMirrorView(
     mapBtn.disabled = !anchoredBoth;
     mapBtn.title = anchoredBoth
       ? 'Link a Reference element to its Delivery counterpart'
-      : 'Map mode requires both panes to be Anchored (.zip or .html).';
+      : 'Link mode requires both panes to be Anchored (.zip or .html).';
     if (!anchoredBoth && activeMode === 'map') {
       activeMode = 'browse';
     }
@@ -100,24 +100,24 @@ export function mountMirrorView(
       overlay.dataset.mode = activeMode;
       overlay.textContent =
         activeMode === 'pin'
-          ? `Pin mode (${panes[side].tier}) — click to ask for changes`
+          ? `Comment mode (${panes[side].tier}) — click to ask for changes`
           : activeMode === 'map'
             ? side === 'reference'
-              ? 'Map mode — click Reference element'
+              ? 'Link mode — click Reference element'
               : pendingMapSource
-                ? 'Map mode — click Delivery counterpart'
-                : 'Map mode — pick Reference element first'
+                ? 'Link mode — click Delivery counterpart'
+                : 'Link mode — pick Reference element first'
             : '';
     }
 
     query('mv-mode-reason').textContent =
       activeMode === 'browse'
         ? anchoredBoth
-          ? 'Browse mode active. Map mode and Sync scroll are unlocked.'
-          : 'Browse mode active. Load .zip or .html on both panes to unlock Map mode and Sync scroll.'
+          ? 'Browse mode active. Link mode and Sync scroll are unlocked.'
+          : 'Browse mode active. Load .zip or .html on both panes to unlock Link mode and Sync scroll.'
         : activeMode === 'pin'
-          ? 'Pin mode active. Click either pane to attach a verbatim change request (iframe passthrough blocked).'
-          : 'Map mode active. Select a Reference element, then its Delivery counterpart to record human proof.';
+          ? 'Comment mode active. Click either pane to attach a verbatim change request (iframe passthrough blocked).'
+          : 'Link mode active. Select a Reference element, then its Delivery counterpart to link matching parts.';
   }
 
   function updateTierBadge(side: PaneSide, tier: PrecisionTier): void {
@@ -125,6 +125,10 @@ export function mountMirrorView(
     const badge = query(`mv-${side}-tier`);
     badge.textContent = tier;
     badge.className = `mv-tier ${tier === 'Anchored' ? 'mv-tier-anchored' : 'mv-tier-approximate'}`;
+    badge.title =
+      tier === 'Anchored'
+        ? 'Anchored — we can check exact page elements'
+        : 'Approximate — this site loaded from the web or as an image, so we can only check the general area';
   }
 
   function renderChecklist(): void {
@@ -327,7 +331,7 @@ export function mountMirrorView(
         node(
           'p',
           'fd-empty-note',
-          'No change requests yet. Switch to Pin mode and click any element or coordinate.',
+          'No change requests yet. Switch to Ask for changes mode and click any element or coordinate.',
         ),
       );
       return;
@@ -353,7 +357,7 @@ export function mountMirrorView(
         node(
           'p',
           'fd-empty-note',
-          'No human-authored correspondences yet. Load Anchored panes on both sides and use Map mode to link elements.',
+          'No linked items yet. Load Anchored panes on both sides and use Link mode to connect matching parts.',
         ),
       );
       return;

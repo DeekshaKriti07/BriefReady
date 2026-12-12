@@ -214,7 +214,7 @@ export function verifyDeliveryAgainstBrief(
       continue;
     }
 
-    // 1. Check human-authored Mapping Ledger first (§7.0 / INV-18).
+    // 1. Check human-authored Linked items first (§7.0 / INV-18).
     const mapped = ledger.find(entry => {
       if (entry.briefItemId === target.id) return true;
       const reqLower = target.text.toLowerCase();
@@ -230,7 +230,7 @@ export function verifyDeliveryAgainstBrief(
             target.label,
             target.text,
             'Delivered',
-            `Verified via human Mapping Ledger entry (${mapped.deliveryLocator}).`,
+            `Verified via Linked items entry (${mapped.deliveryLocator}).`,
             {
               selector: mapped.deliveryLocator,
               textSnippet: (found.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
@@ -359,7 +359,7 @@ export function verifyDeliveryAgainstBrief(
           target.label,
           target.text,
           'Partial',
-          `Partial, needs human check (found "${synonym.synonym}" at ${selector}; map in Mirror View to confirm).`,
+          `Partial, needs human check (found "${synonym.synonym}" at ${selector}; link in Compare to confirm).`,
           {
             selector,
             href: synonym.el.getAttribute('href') ?? undefined,

@@ -21,7 +21,7 @@ export function getActiveScanlineRafCount(): number {
 }
 
 /**
- * Scanline Reveal (INV-9..INV-14).
+ * Document import progress display (INV-9..INV-14).
  * Driven exclusively by real ExtractionProgressEvents; never runs a timer to 100%.
  * Under prefers-reduced-motion: reduce, draws 0 canvas frames and uses a static <progress>.
  */
@@ -34,10 +34,10 @@ export function mountScanlineReveal(
   const isReduced = options.reducedMotion ?? (() => matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const wrapper = node('section', 'scanline-reveal');
-  wrapper.setAttribute('aria-label', `Scanline Reveal for ${filename}`);
+  wrapper.setAttribute('aria-label', `Import progress for ${filename}`);
 
   const header = node('div', 'scanline-header');
-  const title = node('strong', '', `Scanning ${filename}`);
+  const title = node('strong', '', `Reading ${filename}…`);
   const readout = node('span', 'scanline-readout', 'Page 0 of 1 · 0%');
   readout.setAttribute('role', 'status');
   readout.setAttribute('aria-live', 'polite');
