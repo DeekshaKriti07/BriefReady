@@ -1,7 +1,9 @@
 import axe from 'axe-core';
+import spec from '../fixtures/briefready.fixtures.json';
+const normalise = (value:string) => value.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
 import {test,expect} from './fixtures';
-const REQUEST_TEXT='Build a modern website quickly';
-const REPLY_TEXT="5 pages: home, about, services, contact, blog. Need by 20 Dec. I'll send text and photos.";
+const REQUEST_TEXT=spec.acceptance.input;
+const REPLY_TEXT=spec.replyLoop.v2.reply;
 async function enterRequest(page:import('@playwright/test').Page,text:string){
  const editor=page.locator('.cm-content');
  await expect(editor).toBeVisible();
@@ -14,7 +16,7 @@ test('J1 judging core acceptance and exact export formats',async({page})=>{
  await enterRequest(page,REQUEST_TEXT);await page.locator('#analyze').click();
  await expect(page.locator('.settled-count')).toHaveText('1/7');
  await expect(page.locator('.gate strong')).toHaveText('BLOCKED');
- await page.locator('#tab-questions').click();await expect(page.locator('#question-copy-text')).toHaveValue(/To clarify your request:/);
+ await page.locator('#tab-questions').click();expect(normalise(await page.locator('#question-copy-text').inputValue())).toBe(normalise(spec.acceptance.chatCopy));
  await page.locator('#client-reply').fill(REPLY_TEXT);await page.locator('#reply-client').check();await page.locator('#reply-owner').check();await page.locator('#apply-reply').click();
  await expect(page.locator('.settled-count')).toHaveText('4/7');await expect(page.locator('.gate strong')).toHaveText('BLOCKED');
  await page.locator('#tab-brief').click();

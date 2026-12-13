@@ -3,7 +3,7 @@ import {tryAssertEvidence} from '../engine/evidence-guard';
 import type {SessionRevision} from '../history/session-history';
 import {get,node} from './dom';
 import {formatReviewedMarkdown,formatReviewedText,type ReviewedDraftSnapshot} from './exports';
-import {evidenceSource,draftFields,draftFieldText,slotLabels,verifiedFieldEvidence,type DraftField} from './workspace-model';
+import {evidenceSource,hasLaterNegation,draftFields,draftFieldText,slotLabels,verifiedFieldEvidence,type DraftField} from './workspace-model';
 interface ChecklistItem {value:string;original:string;ids:string[];edited:boolean;checked:boolean}
 interface Draft {source:string;fields:DraftField[];items:ChecklistItem[];freeform?:string}
 let cached:Draft|undefined;
@@ -65,7 +65,14 @@ export function renderStructuredBrief(
   for(const d of verifiedFieldEvidence(analysis,field.slot,field.evidenceIds)){const chip=sourceChip(analysis,d.id,select,provenance,true);if(chip)evidence.append(chip);}
   if(!evidence.children.length)evidence.append(node('span','unresolved-value','No verified source for this field.'));
   const print=node('p','print-draft-value',field.value||'To be confirmed');input.addEventListener('input',()=>{print.textContent=field.value||'To be confirmed';});
-  card.append(label,state,input,print,evidence);fields.append(card);
+  card.append(label,state,input,print,evidence);
+  if (hasLaterNegation(analysis, field.slot, field.evidenceIds)) {
+   const warning = node('p', 'unresolved-value', 'Review needed: Later wording may withdraw this requirement. Confirm it with the client before relying on this field.');
+   warning.id = `field-warning-${field.slot}`;
+   input.setAttribute('aria-describedby', `${state.id} ${warning.id}`);
+   card.append(warning);
+  }
+  fields.append(card);
  }
  host.append(fields);
  const checklist=node('section','draft-checklist');checklist.append(node('h3','','Your editable checklist'),node('p','brief-note','Check marks record your review, not client approval. At most 20 items.'));

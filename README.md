@@ -59,8 +59,7 @@ Full documentation of this architecture lives in [`ARCHITECTURE.md`](ARCHITECTUR
 - **Readiness & completeness** — a named-blocker `BLOCKED` / `READY FOR REVIEW` gate, plus a
   separate weighted completeness percentage.
 - **Exports** — Markdown, plain text, versioned JSON (`schemaVersion: "1.2.0"`), and print.
-- **Versioned local persistence** — capped, corruption-tolerant `localStorage` session state;
-  raw uploaded files are never persisted.
+- **In-memory workspace** — requests, replies, drafts and results are discarded on reload or close.
 
 See [`PRD.md`](PRD.md) for full requirement scope, including what's deliberately **not** built
 (pricing, delivery tracking, legal sign-off, cloud sync).
@@ -91,7 +90,7 @@ test results, not a field study; no real-user usability data has been collected 
   `connect-src 'self'`), enforced at build and deploy time, not just documented.
 - No `innerHTML`, `eval`, or dynamic code execution on any user- or source-derived text anywhere
   in the codebase.
-- Raw uploaded binary files are never written to `localStorage`.
+- The workspace does not save request data or uploaded files in browser storage.
 
 Full detail in [`ARCHITECTURE.md`](ARCHITECTURE.md) §5 and [`SECURITY.md`](SECURITY.md).
 
@@ -140,7 +139,7 @@ Stated once here; detailed in [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md):
    guessed.
 2. The `general` pack is intentionally narrower than `website`.
 3. No OCR — scanned/image-only PDFs are not supported yet.
-4. Local-only persistence; no cross-device sync.
+4. Workspace state resets on reload. Export a brief to keep it.
 5. Readiness and completeness measure configured-decision coverage only — not legal, financial,
    or technical sign-off.
 

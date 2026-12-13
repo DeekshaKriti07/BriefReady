@@ -19,7 +19,6 @@ import {
   provenanceOnPatch,
 } from './provenance';
 import { renderResults, renderPatchSummary, renderScopeChangesPanel } from './results';
-import { clearSavedSession, loadSavedSession, saveSession } from './storage';
 
 const GUIDED_DEMO_TEXT =
   'Build a modern website quickly.\n5 pages: home, about, services, contact, blog.\nFeatures: contact form, blog.\nNeed by 20 Dec.\nBudget is 50000 rupees.';
@@ -44,7 +43,6 @@ export function startApp(shell: string): void {
   let decisionHistory: DecisionRecord[] = [];
   let acceptedSources: SourceRecord[] = [];
   let onboardingDismissed = false;
-  let isDemo = false;
   let busy = false;
   let revision = 0;
   let internalEdit = false;
@@ -68,22 +66,6 @@ export function startApp(shell: string): void {
     reopenOnboarding.hidden = !onboardingDismissed;
   };
 
-  const persist = () => {
-    saveSession({
-      version: 1,
-      sourceText: editor.text(),
-      stale: Boolean(session && !fresh()),
-      provenance: currentProvenance,
-      options: optionsFromUI(),
-      ...(session ? { baseAnalysis: session.baseAnalysis, analysis: session.analysis } : {}),
-      decisionHistory,
-      sessionHistory,
-      transitionIndex,
-      acceptedSources,
-      onboardingDismissed,
-      isDemo,
-    });
-  };
 
   const fresh = () => Boolean(session && session.revision === revision);
 
@@ -121,11 +103,9 @@ export function startApp(shell: string): void {
 
   const onManualSourceEdit = () => {
     if (internalEdit) return;
-    isDemo = false;
     demoBanner.hidden = true;
     currentProvenance = provenanceOnManualEdit();
     markResultsStale();
-    persist();
   };
 
   const setEditorProgrammatically = (text: string) => {
@@ -158,7 +138,6 @@ export function startApp(shell: string): void {
 
   const inbox = createEvidenceInbox((entry, attach) => {
     if (busy || !entry.extraction) return false;
-    isDemo = false;
     demoBanner.hidden = true;
     if (!attach) {
       setEditorProgrammatically(entry.text);
@@ -181,14 +160,12 @@ export function startApp(shell: string): void {
     markResultsStale();
     editor.focus();
     get('#live-status').textContent = attach ? 'Reviewed attachment added. Clarify to check it alongside the request.' : 'Reviewed file text loaded. Clarify request to analyse.';
-    persist();
     return true;
   }, id => {
     const remaining = acceptedSources.filter(source => source.id !== `src:${id}`);
     if (remaining.length === acceptedSources.length) return;
     acceptedSources = remaining;
     markResultsStale();
-    persist();
   });
 
   get('#clear-inbox').addEventListener('click', () => {
@@ -197,7 +174,6 @@ export function startApp(shell: string): void {
     if (acceptedSources.some(source => source.role === 'attachment')) {
       acceptedSources = acceptedSources.filter(source => source.role !== 'attachment');
       markResultsStale();
-      persist();
     }
   });
 
@@ -273,7 +249,6 @@ export function startApp(shell: string): void {
   const handleSelectTransition = (nextIndex: number) => {
     transitionIndex = nextIndex;
     renderScopeChangesPanel(sessionHistory, transitionIndex, handleSelectTransition, selectRange, decisionHistory);
-    persist();
   };
 
   const recordDecision = (conflictId: string, selectedDiagnosticId?: string, rationale?: string) => {
@@ -291,7 +266,6 @@ export function startApp(shell: string): void {
       }
       session = { ...session, analysis: next.analysis };
       render(true);
-      persist();
       const active = activeDecisionForConflict(next.analysis, decisionHistory, conflictId);
       announce(next.analysis, active ? 'Conflict decision recorded.' : 'Conflict decision cleared.');
     } catch (error) {
@@ -412,19 +386,16 @@ export function startApp(shell: string): void {
   get('#dismiss-onboarding').addEventListener('click', () => {
     onboardingDismissed = true;
     syncOnboarding();
-    persist();
     reopenOnboarding.focus();
   });
   reopenOnboarding.addEventListener('click', () => {
     onboardingDismissed = false;
     syncOnboarding();
-    persist();
     get('#dismiss-onboarding').focus();
   });
 
   get('#load-demo').addEventListener('click', () => {
     if (busy) return;
-    isDemo = true;
     demoBanner.hidden = false;
     currentProvenance = provenanceOnClear();
     setEditorProgrammatically(GUIDED_DEMO_TEXT);
@@ -441,7 +412,6 @@ export function startApp(shell: string): void {
     transitionIndex = 0;
     decisionHistory = [];
     acceptedSources = [];
-    isDemo = false;
     demoBanner.hidden = true;
     currentProvenance = provenanceOnClear();
     setEditorProgrammatically('');
@@ -466,23 +436,12 @@ export function startApp(shell: string): void {
     if (busy) return;
     resetWorkspace();
     get('#live-status').textContent = 'Workspace cleared. Nothing was stored.';
-    persist();
   });
 
-  get('#clear-saved-data').addEventListener('click', () => {
-    if (busy) return;
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (!window.confirm('Clear all saved BriefReady session data from this browser?')) return;
-    }
-    clearSavedSession();
-    resetWorkspace();
-    get('#live-status').textContent = 'Saved browser data cleared.';
-  });
 
   for (const id of ['project-type', 'declared-owner', 'reference-date']) {
     get(`#${id}`).addEventListener('change', () => {
       markResultsStale();
-      persist();
     });
   }
   for (const control of [reply, replyClient, replyOwner]) control.addEventListener('input', refreshReply);
@@ -568,7 +527,6 @@ export function startApp(shell: string): void {
       get('#patch-summary').hidden = true;
       get('#reply-error').hidden = true;
       render(Boolean(sameEvidence));
-      persist();
       announce(effective);
       window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: effective }));
       get('#results-title').focus({ preventScroll: true });
@@ -647,7 +605,6 @@ export function startApp(shell: string): void {
       replyOwner.checked = false;
       render();
       renderPatchSummary(enrichedPatch);
-      persist();
       window.dispatchEvent(new CustomEvent('briefready:patch', { detail: { reply: request.reply, owner: Boolean(request.declareReplyContentOwner && p.options.declaredContentOwner) } }));
       window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: effective }));
       announce(effective, 'Reply applied.');
@@ -676,7 +633,6 @@ export function startApp(shell: string): void {
       const effective = decisionHistory.length ? applyDecisionHistory(enriched, decisionHistory) : enriched;
       session = { ...baseline, baseAnalysis: enriched, analysis: effective, readIds, provenance: provenanceOnAcknowledge(baseline.provenance) };
       render(true);
-      persist();
       const control = Array.from(document.querySelectorAll<HTMLInputElement>('.read-ack input')).find(input => input.dataset.diagnosticId === id);
       queueMicrotask(() => control?.focus({ preventScroll: true }));
       announce(effective, read ? 'Human read acknowledged.' : 'Human read acknowledgement removed.');
@@ -725,38 +681,6 @@ export function startApp(shell: string): void {
     });
   });
 
-  const saved = loadSavedSession();
-  if (saved) {
-    currentProvenance = provenanceOnAnalyze(saved.provenance, saved.sourceText);
-    onboardingDismissed = saved.onboardingDismissed;
-    isDemo = saved.isDemo;
-    demoBanner.hidden = !isDemo;
-    acceptedSources = saved.acceptedSources.filter(source =>
-      source.role !== 'attachment' || !source.id.startsWith('src:inbox-'));
-    decisionHistory = saved.decisionHistory;
-    sessionHistory = saved.sessionHistory;
-    transitionIndex = saved.transitionIndex;
-    projectType.value = saved.options.declaredProjectType ?? 'auto';
-    get<HTMLInputElement>('#declared-owner').checked = Boolean(saved.options.declaredContentOwner);
-    get<HTMLInputElement>('#reference-date').value = saved.options.referenceDate ?? '';
-    if (saved.sourceText) {
-      setEditorProgrammatically(saved.sourceText);
-      get('#char-count').textContent = `${saved.sourceText.length.toLocaleString('en-US')} / 50,000`;
-    }
-    if (saved.baseAnalysis && saved.analysis) {
-      session = {
-        baseAnalysis: saved.baseAnalysis,
-        analysis: saved.analysis,
-        options: saved.options,
-        provenance: currentProvenance,
-        readIds: saved.analysis.diagnostics.filter(d => d.ruleId === 'BR-000' && d.readByYou).map(d => d.id),
-        revision: saved.stale || saved.analysis.source !== saved.sourceText ||
-          (saved.analysis.declaredProjectType !== undefined && saved.analysis.declaredProjectType !== saved.options.declaredProjectType) ? -1 : revision,
-      };
-      if (fresh()) render();
-      else markResultsStale();
-    }
-  }
   syncOnboarding();
 
   window.addEventListener('pagehide', () => {

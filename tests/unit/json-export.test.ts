@@ -201,7 +201,7 @@ describe('structured JSON export', () => {
 
     expect(briefText).toContain('Deliverable: website');
     expect(briefText).toContain('DELIVERABLES CHECKLIST\n[ ] website');
-    expect(chatQuestions).toContain('To clarify your request:');
+    expect(chatQuestions).toContain('Hi! Before I start on your website, a few quick questions:');
   });
 
   it('exports PDF provenance and exact evidence page references including unmapped reply quotes', () => {

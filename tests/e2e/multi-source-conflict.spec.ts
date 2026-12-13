@@ -28,7 +28,6 @@ test('separate request and reviewed attachment conflict, retain the choice, and 
   await expect(page.locator('#ledger-status')).toContainText('0 unresolved');
   await page.locator('#analyze').click();
   await expect(page.locator('#results')).toBeVisible();
-  await page.reload();
   await page.locator('#tab-brief').click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download-json').click()]);
   const json = JSON.parse(await readFile((await download.path())!, 'utf8'));
@@ -54,8 +53,9 @@ test('editing then reloading blocks the outdated brief until reanalysis', async 
   await page.locator('.cm-content').fill('Build a website. 8 pages.');
   await expect(page.locator('#stale-note')).toBeVisible();
   await page.reload();
-  await expect(page.locator('#stale-note')).toBeVisible();
-  await expect(page.locator('#download-json')).toBeHidden();
+  await expect(page.locator('#results')).toBeHidden();
+  await expect(page.locator('.cm-content')).not.toContainText('8 pages');
+  await page.locator('.cm-content').fill('Build a website. 8 pages.');
   await page.locator('#analyze').click();
   await page.locator('#tab-brief').click();
   await expect(page.locator('#brief-field-pages')).toHaveValue('8 pages');

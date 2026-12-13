@@ -25,8 +25,8 @@ browser.
                          │   src/patch/* (diff, apply, map-reply)    │
                          │   src/questions/rank.ts                   │
                          │                                           │
-                         │  localStorage (session only, capped,      │
-                         │   no raw binaries)                        │
+                         │  In-memory workspace and revisions        │
+                         │  Discarded on reload or close            │
                          └─────────────────────────────────────────┘
 ```
 
@@ -65,9 +65,8 @@ that at the browser level, not just by convention.
 6. **Revision & reply loop.** `src/patch/map-reply.ts` maps a client's reply text to open
    questions; `src/patch/diff.ts` and `apply.ts` produce a new immutable revision and a semantic
    diff, never mutating a previous one. `src/history/session-history.ts` tracks the revision chain.
-7. **Persistence.** `src/ui/storage.ts` writes only non-binary session state to `localStorage`
-   under a single versioned key (`briefready:session:v1`), capped at 50,000 UTF-16 units, with a
-   corruption-recovery fallback.
+7. **Session lifetime.** The workspace keeps state in memory. On startup,
+   `src/ui/storage.ts` removes the legacy browser key (`briefready:session:v1`) without reading it.
 
 ## 3. Module map
 

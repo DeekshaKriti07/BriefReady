@@ -16,7 +16,7 @@
       "weight": 3,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "Which pages are needed, and how many?"
+      "question": "Which pages do you need?"
     },
     {
       "id": "features",
@@ -24,7 +24,7 @@
       "weight": 3,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "Which features must be included?"
+      "question": "What should visitors be able to do on the site?"
     },
     {
       "id": "contentOwner",
@@ -48,7 +48,7 @@
       "weight": 3,
       "advisory": false,
       "requiresDeclaration": false,
-      "question": "What will you check to confirm the work is done?"
+      "question": "How will we both know it is finished?"
     },
     {
       "id": "budget",
@@ -99,6 +99,9 @@
         ],
         [
           "clean"
+        ],
+        [
+          "polished"
         ]
       ],
       "slot": "style",

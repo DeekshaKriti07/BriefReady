@@ -46,31 +46,21 @@ export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,en
   return row;
 }
 
-let lastRenderedScore:number|undefined;
 function renderReadiness(r:Analysis):void{
   const host=get('#readiness');host.replaceChildren();
   const banner=node('div',`readiness-banner ${r.gate==='READY'?'ready':'blocked'}`);
   const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate==='READY'?'READY FOR REVIEW':'BLOCKED'));
   const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} required decisions have verified evidence`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
   const meter=node('div','readiness-meter');
-  const scoreVal=r.completenessScore??Math.round((r.settled/r.total)*100);
-  const scoreEl=node('strong','settled-count',`${r.settled}/${r.total}`);
-  const completenessEl=node('span','completeness-score',`Completeness: ${scoreVal}/100`);completenessEl.id='completeness-score';
-  if(lastRenderedScore!==undefined&&lastRenderedScore!==scoreVal&&typeof window!=='undefined'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-    const from=lastRenderedScore,to=scoreVal,start=performance.now(),dur=280;
-    const step=(now:number)=>{
-      const p=Math.min(1,(now-start)/dur);
-      completenessEl.textContent=`Completeness: ${Math.round(from+(to-from)*p)}/100`;
-      if(p<1)requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-  lastRenderedScore=scoreVal;
-  meter.append(scoreEl,node('span','','decisions settled'),completenessEl);
+  const percent = Math.round(r.settled / r.total * 100);
+  const scoreEl = node('strong', 'settled-count', `${r.settled}/${r.total}`);
+  const completenessEl = node('span', 'completeness-score', `${r.settled} of ${r.total} settled | ${percent}%`);
+  completenessEl.id = 'completeness-score';
+  meter.append(scoreEl, node('span', '', 'decisions settled'), completenessEl);
   banner.append(gate,summary,meter);host.append(banner);
   const decisions=node('div','decision-strip');
   for(const field of r.brief.fields){const settled=field.status==='settled';decisions.append(node('span',settled?'decision settled':'decision unresolved',`${settled?'✓':'○'} ${labels[field.slot]??field.slot}`));}
-  host.append(decisions,node('p','gate-note','Formula: Verified required weight / total required weight × 100. Unresolved conflicts or missing P0 decisions force BLOCKED regardless of score. Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.'));
+  host.append(decisions,node('p','gate-note','Formula: Settled required decisions / total required decisions × 100. Unresolved conflicts or missing P0 decisions force BLOCKED regardless of score. Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.'));
   if(r.blockers.length)host.append(detail(`View ${r.blockers.length} blockers`,r.blockers.map(id=>{const d=r.diagnostics.find(d=>d.id===id);return labels[id]??(d?.quote?`Human read needed: “${d.quote.text}” [${d.quote.start}, ${d.quote.end})`:id);})));
 }
 

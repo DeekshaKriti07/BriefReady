@@ -72,7 +72,7 @@ test('W5 imports real TXT, MD, DOCX, text-layer PDF and rejects scanned-empty PD
  await expect(page.locator('#inbox-list')).toContainText('Extraction failed');
  await expect(page.locator('.cm-content')).toContainText('Build a modern website quickly.');
  await page.reload();
- await expect(page.locator('#finding-list')).toContainText('PDF page');
+ await expect(page.locator('#results')).toBeHidden();
 });
 
 test('an empty request shows a readable error and accepts corrected input', async ({page}) => {
@@ -85,4 +85,14 @@ test('an empty request shows a readable error and accepts corrected input', asyn
  await page.locator('#analyze').click();
  await expect(page.locator('#results')).toBeVisible();
  await expect(page.locator('#error')).toBeHidden();
+});
+
+test('a later negation warns beside the settled Pages field without changing readiness', async ({page}) => {
+ await start(page);
+ await page.locator('.cm-content').fill('Website for a fictional bookmark shop. 6 pages. We no longer need 6 pages.');
+ await page.locator('#analyze').click();
+ await expect(page.locator('.settled-count')).toHaveText('2/7');
+ await page.locator('#tab-brief').click();
+ await expect(page.locator('#brief-field-pages')).toHaveValue('6 pages');
+ await expect(page.locator('#field-warning-pages')).toHaveText('Review needed: Later wording may withdraw this requirement. Confirm it with the client before relying on this field.');
 });

@@ -33,7 +33,7 @@ function formatReviewedSections(
  const byId=new Map(r.diagnostics.map(d=>[d.id,d]));
  const gateText=r.gate==='READY'?'READY FOR REVIEW':'BLOCKED';
  const scoreText=r.completenessScore!==undefined?` · completenessScore: ${r.completenessScore}/100 (verified required weight / total required weight × 100)`:'';
- const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled${scoreText}`;
+ const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled | ${Math.round(r.settled/r.total*100)}%${scoreText}`;
  const limitationLine='Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.';
  const draftBySlot=new Map((draft?.fields??[]).map(f=>[f.slot,f]));
  const briefLines=r.brief.fields.map(f=>{
@@ -146,8 +146,13 @@ export function buildBriefText(r:Analysis):string{
 }
 /** Explicitly exports the same top five shown initially, without answering them. */
 export function formatQuestions(r:Analysis,format:'chat'|'markdown'|'text'):string{
- const lines=r.questions.slice(0,5).map((q,i)=>`${i+1}. ${q.text}`).join('\n');
+ const items=r.questions.slice(0,5).map((q,i)=>`${i+1}. ${q.text}`);
+ const lines=items.join('\n');
  if(!lines)return 'No unanswered configured decision questions. Review any human-read blockers separately.';
+ if(format==='chat'&&r.packId==='website'&&r.brief.fields.some(f=>f.slot==='deliverable'&&f.status==='settled'&&f.value.toLowerCase()==='website')){
+  const chatItems = items.map(item => item.replace(/^(\d+)\./, '$1)').replace('How will we both know it is finished?', "How will we both know it's finished?"));
+  return `Hi! Before I start on your website, a few quick questions: ${chatItems.join(' ')}`;
+ }
  return (format==='chat'?'To clarify your request:\n\n':format==='markdown'?'## Clarification questions\n\n':'')+lines;
 }
 /** Builds a deterministic, Zod-validated export from the original verified analysis and optional provenance. */

@@ -60,3 +60,16 @@ export function replyFeed(patch:PatchOutput,before:Analysis):{state:'unavailable
 export interface DraftField {slot:string;value:string;generated:string;edited:boolean;evidenceIds:string[]}
 export function draftFields(analysis:Analysis):DraftField[]{return analysis.brief.fields.map(f=>({slot:f.slot,value:f.status==='settled'?f.value:'',generated:f.value,edited:false,evidenceIds:[...f.evidenceIds]}));}
 export function draftFieldText(field:DraftField):string{return `${slotLabels[field.slot]??field.slot}: ${field.value||'To be confirmed'}${field.edited?' [Filled by you; not verified evidence]':''}`;}
+
+
+export function hasLaterNegation(analysis: Analysis, slot: string, evidenceIds: string[]): boolean {
+ const confirmed = verifiedFieldEvidence(analysis, slot, evidenceIds);
+ return analysis.diagnostics.some(later => {
+  const quote = later.quote;
+  if (later.slot !== slot || later.status !== 'warning' || later.polarity !== 'negated' || !quote) return false;
+  const source = evidenceSource(analysis, later.sourceId);
+  if (source?.eligibility !== 'accepted' || source.text.slice(quote.start, quote.end) !== quote.text) return false;
+  return confirmed.some(earlier => earlier.sourceId === later.sourceId && earlier.quote &&
+   earlier.quote.end <= quote.start && earlier.quote.text.toLowerCase() === quote.text.toLowerCase());
+ });
+}
