@@ -4,9 +4,14 @@ import {tryAssertEvidence} from '../engine/evidence-guard';
 export const slotLabels:Record<string,string>={deliverable:'Deliverable',audience:'Audience / recipient',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 export type ReviewFilter='all'|Diagnostic['status'];
 export const matchesFilter=(finding:Diagnostic,filter:ReviewFilter):boolean=>filter==='all'||finding.status===filter;
+export function evidenceSource(analysis:Analysis,sourceId?:string){
+ return sourceId ? analysis.sources?.find(source=>source.id===sourceId) : {id:'src:active',text:analysis.source,eligibility:'accepted' as const,pages:undefined,filename:undefined};
+}
 export function verifiedFieldEvidence(analysis:Analysis,slot:string,ids:string[]):Diagnostic[]{
- const src={id:'src:active',text:analysis.source,eligibility:'accepted' as const};
- return analysis.diagnostics.filter(d=>ids.includes(d.id)&&d.slot===slot&&d.status==='ok'&&d.quote&&Boolean(tryAssertEvidence(src,{sourceId:src.id,quote:d.quote})));
+ return analysis.diagnostics.filter(d=>{
+  const source=evidenceSource(analysis,d.sourceId);
+  return ids.includes(d.id)&&d.slot===slot&&d.status==='ok'&&d.quote&&source&&tryAssertEvidence(source,{sourceId:source.id,quote:d.quote});
+ });
 }
 const ConflictFeedSchema=z.array(z.strictObject({id:z.string().min(1),slot:z.string().min(1),evidence:z.array(z.strictObject({diagnosticId:z.string().min(1),sourceId:z.string().min(1).optional(),sourceRole:z.enum(['request','attachment','reply']).optional(),filename:z.string().optional(),quote:QuoteSchema})).min(2)}));
 export type UIConflict=z.infer<typeof ConflictFeedSchema>[number];
@@ -23,7 +28,7 @@ export function conflictFeed(analysis:Analysis):ConflictFeed{
   const fieldOk=field?.status==='unresolved'||(field?.status==='settled'&&active?.status==='selected'&&active.selectedDiagnosticId===field.evidenceIds[0]);
   return fieldOk&&c.evidence.every(e=>{
    const d=analysis.diagnostics.find(d=>d.id===e.diagnosticId);
-   return d?.slot===c.slot&&d.quote?.start===e.quote.start&&d.quote?.end===e.quote.end&&d.quote?.text===e.quote.text&&analysis.source.slice(e.quote.start,e.quote.end)===e.quote.text;
+   return d?.slot===c.slot&&d.quote?.start===e.quote.start&&d.quote?.end===e.quote.end&&d.quote?.text===e.quote.text&&evidenceSource(analysis,e.sourceId)?.text.slice(e.quote.start,e.quote.end)===e.quote.text;
   });
  });
  return valid?{state:'available',conflicts:parsed.data}:{state:'invalid',conflicts:[]};
@@ -38,7 +43,16 @@ export function replyFeed(patch:PatchOutput,before:Analysis):{state:'unavailable
  if(raw===undefined)return {state:'unavailable'};
  const parsed=MappingSchema.safeParse(raw);if(!parsed.success)return {state:'invalid'};
  const m=parsed.data,ids=m.status==='mapped'?[...m.mappings.flatMap(x=>x.diagnosticIds),...(m.unresolved??[]).flatMap(x=>x.diagnosticIds)]:m.diagnosticIds;
- const inReply=patch.source.startsWith(before.source+'\n')&&ids.every(id=>{const q=patch.analysis.diagnostics.find(d=>d.id===id)?.quote;return q&&q.start>=before.source.length+1&&patch.source.slice(q.start,q.end)===q.text;});
+ const conflictIds = new Set(patch.analysis.conflicts
+  .filter(conflict => conflict.evidence.some(item => (!item.sourceId || item.sourceId==='src:request:1') && item.quote.start>=before.source.length+1))
+  .flatMap(conflict => conflict.evidence.map(item => item.diagnosticId)));
+ const inReply=patch.source.startsWith(before.source+'\n')&&ids.every(id=>{
+  const diagnostic=patch.analysis.diagnostics.find(d=>d.id===id);
+  const q=diagnostic?.quote;
+  const source=evidenceSource(patch.analysis,diagnostic?.sourceId);
+  return q&&source?.eligibility==='accepted'&&source.text.slice(q.start,q.end)===q.text&&
+   (conflictIds.has(id)||((!diagnostic?.sourceId||diagnostic.sourceId==='src:request:1')&&q.start>=before.source.length+1));
+ });
  if(!inReply)return {state:'invalid'};
  if(m.status==='mapped'&&!m.mappings.every(item=>[...before.questions,...patch.analysis.questions].some(q=>q.slot===item.slot&&q.ruleId===item.questionRuleId)&&patch.brief.fields.some(f=>f.slot===item.slot&&f.status==='settled')&&item.diagnosticIds.every(id=>patch.analysis.diagnostics.some(d=>d.id===id&&d.slot===item.slot&&d.status==='ok'))))return {state:'invalid'};
  return {state:'available',mapping:m};

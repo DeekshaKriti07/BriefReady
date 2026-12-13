@@ -70,6 +70,7 @@ export function startApp(shell: string): void {
     saveSession({
       version: 1,
       sourceText: editor.text(),
+      stale: Boolean(session && !fresh()),
       options: optionsFromUI(),
       ...(session ? { baseAnalysis: session.baseAnalysis, analysis: session.analysis } : {}),
       decisionHistory,
@@ -103,6 +104,7 @@ export function startApp(shell: string): void {
     window.dispatchEvent(new Event('briefready:sourcechanged'));
     if (session) {
       get('#stale-note').hidden = false;
+      get('#results').hidden = true;
       editor.mark([]);
     }
     document.querySelectorAll<HTMLInputElement>('.read-ack input, input[name^="decision-"]').forEach(input => {
@@ -151,34 +153,49 @@ export function startApp(shell: string): void {
     },
   );
 
-  const inbox = createEvidenceInbox(entry => {
+  const inbox = createEvidenceInbox((entry, attach) => {
     if (busy || !entry.extraction) return false;
     isDemo = false;
     demoBanner.hidden = true;
-    setEditorProgrammatically(entry.text);
-    currentProvenance = entry.text === entry.extraction.text ? provenanceFromExtraction({ ...entry.extraction, humanReviewed: true }, editor.text()) : undefined;
+    if (!attach) {
+      setEditorProgrammatically(entry.text);
+      currentProvenance = entry.text === entry.extraction.text ? provenanceFromExtraction({ ...entry.extraction, humanReviewed: true }, editor.text()) : undefined;
+    }
     acceptedSources = [
-      ...acceptedSources.filter(s => s.id !== `src:${entry.id}`),
+      ...acceptedSources.filter(s => s.id !== `src:${entry.sourceKey}`),
       {
-        id: `src:${entry.id}`,
+        id: `src:${entry.sourceKey}`,
         role: 'attachment',
         filename: entry.filename,
         format: entry.extraction.format,
         eligibility: 'accepted',
         text: entry.text,
         revisionIntroduced: Math.max(1, sessionHistory.length + 1),
-        ...(entry.extraction.metadata.pages ? { pages: entry.extraction.metadata.pages } : {}),
+        ...(entry.text === entry.extraction.text && entry.extraction.metadata.pages ? { pages: entry.extraction.metadata.pages } : {}),
       },
     ];
+    if (!attach) acceptedSources = acceptedSources.filter(s => s.id !== `src:${entry.sourceKey}`);
     markResultsStale();
     editor.focus();
-    get('#live-status').textContent = 'Reviewed file text loaded. Clarify request to analyse; corrections do not retain original-file offsets.';
+    get('#live-status').textContent = attach ? 'Reviewed attachment added. Clarify to check it alongside the request.' : 'Reviewed file text loaded. Clarify request to analyse.';
     persist();
     return true;
+  }, id => {
+    const remaining = acceptedSources.filter(source => source.id !== `src:${id}`);
+    if (remaining.length === acceptedSources.length) return;
+    acceptedSources = remaining;
+    markResultsStale();
+    persist();
   });
 
   get('#clear-inbox').addEventListener('click', () => {
-    if (!busy) inbox.clear();
+    if (busy) return;
+    inbox.clear();
+    if (acceptedSources.some(source => source.role === 'attachment')) {
+      acceptedSources = acceptedSources.filter(source => source.role !== 'attachment');
+      markResultsStale();
+      persist();
+    }
   });
 
   const optionsFromUI = (): AnalyzeOptions => {
@@ -189,6 +206,11 @@ export function startApp(shell: string): void {
       declaredContentOwner: get<HTMLInputElement>('#declared-owner').checked,
       referenceDate: get<HTMLInputElement>('#reference-date').value || undefined,
     };
+  };
+
+  const analysisSources = (primary: SourceRecord, sources = acceptedSources) => {
+    const attachments = sources.filter(source => source.role === 'attachment');
+    return attachments.length ? [primary, ...attachments] : [];
   };
 
   const setBusy = (value: boolean) => {
@@ -216,9 +238,33 @@ export function startApp(shell: string): void {
     refreshReply();
   };
 
-  const selectRange = (start: number, end: number) => {
-    if (session && fresh()) editor.select(start, end);
-    else get('#live-status').textContent = 'Source changed. Clarify again before selecting evidence.';
+  const selectRange = (start: number, end: number, sourceId?: string) => {
+    if (!session || !fresh()) {
+      get('#live-status').textContent = 'Source changed. Clarify again before selecting evidence.';
+      return;
+    }
+    if (!sourceId || sourceId === 'src:request:1') {
+      editor.select(start, end);
+      return;
+    }
+    const source = session.analysis.sources?.find(item => item.id === sourceId);
+    if (!source) return;
+    const dialog = document.createElement('dialog');
+    const title = document.createElement('h3');
+    title.textContent = source.filename ?? source.role;
+    const content = document.createElement('textarea');
+    content.value = source.text;
+    content.readOnly = true;
+    content.setAttribute('aria-label', 'Reviewed source text');
+    const close = document.createElement('button');
+    close.textContent = 'Close';
+    close.onclick = () => dialog.close();
+    dialog.append(title, content, close);
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    document.body.append(dialog);
+    dialog.showModal();
+    content.focus();
+    content.setSelectionRange(start,end);
   };
 
   const handleSelectTransition = (nextIndex: number) => {
@@ -253,7 +299,7 @@ export function startApp(shell: string): void {
   const render = (preserveDraft = false) => {
     if (!session) return;
     const conflictIds = new Set(session.analysis.conflicts.flatMap(c => c.evidence.map(e => e.diagnosticId)));
-    editor.mark(session.analysis.diagnostics, conflictIds);
+    editor.mark(session.analysis.diagnostics.filter(d => !d.sourceId || d.sourceId === 'src:request:1'), conflictIds);
     renderResults(
       session.analysis,
       selectRange,
@@ -398,6 +444,7 @@ export function startApp(shell: string): void {
     setEditorProgrammatically('');
     session = undefined;
     get('#results').hidden = true;
+    get('#stale-note').hidden = true;
     get('#error').hidden = true;
     retryWorker.hidden = true;
     get('#reply-error').hidden = true;
@@ -455,11 +502,6 @@ export function startApp(shell: string): void {
     get('#error').hidden = true;
     get('#live-status').textContent = 'Checking source wording in the local worker…';
     try {
-      const r = await engine.analyze(source, options, readIds);
-      if (version !== revision) {
-        get('#live-status').textContent = 'The input changed while reading. Clarify again for current results.';
-        return;
-      }
       const typedSource: SourceRecord = {
         id: 'src:request:1',
         role: 'request',
@@ -469,14 +511,45 @@ export function startApp(shell: string): void {
         revisionIntroduced: 1,
         ...(currentProvenance?.pdf?.pages ? { pages: currentProvenance.pdf.pages } : {}),
       };
-      acceptedSources = [typedSource, ...acceptedSources.filter(s => s.role !== 'request')];
-      const enriched: Analysis = { ...r, sources: acceptedSources };
-      sessionHistory = startHistory(enriched);
-      transitionIndex = 0;
-      decisionHistory = [];
+      const sources = analysisSources(typedSource);
+      const r = await engine.analyze(source, options, readIds, sources);
+      if (version !== revision) {
+        get('#live-status').textContent = 'The input changed while reading. Clarify again for current results.';
+        return;
+      }
+      const sameEvidence = session?.analysis.source === source &&
+        session.options.pack === options.pack &&
+        session.options.declaredProjectType === options.declaredProjectType &&
+        Boolean(session.options.declaredContentOwner) === Boolean(options.declaredContentOwner) &&
+        session.options.referenceDate === options.referenceDate &&
+        JSON.stringify(analysisSources(typedSource, session.analysis.sources ?? [])) === JSON.stringify(sources);
+      acceptedSources = [typedSource, ...acceptedSources.filter(s => s.role === 'attachment' || (sameEvidence && s.role === 'reply'))];
+      const enriched: Analysis = { ...r, sources: r.sources ?? acceptedSources };
+      const effective = sameEvidence ? applyDecisionHistory(enriched, decisionHistory) : enriched;
+      if (!sameEvidence || !sessionHistory.length) {
+        if (decisionHistory.length) {
+          // Append a clear record so historical choices cannot reactivate against changed evidence.
+          const active = new Map(decisionHistory.map(record => [record.conflictId, record]));
+          let next = decisionHistory.at(-1)!.revision;
+          for (const record of active.values()) {
+            if (record.status !== 'selected') continue;
+            const revision = ++next;
+            decisionHistory = [...decisionHistory, {
+              id: `${record.conflictId}:rev-${revision}`, conflictId: record.conflictId,
+              slot: record.slot, sourceId: record.sourceId, revision, previousId: record.id,
+              status: 'cleared', decidedBy: 'system', reviewedByUser: true,
+              timestamp: new Date().toISOString(), rationale: 'Evidence or analysis options changed.',
+            }];
+          }
+        }
+        sessionHistory = sessionHistory.length
+          ? [...sessionHistory, {version: sessionHistory.at(-1)!.version + 1, kind: 'analysis', analysis: enriched}]
+          : startHistory(enriched);
+        transitionIndex = Math.max(0, sessionHistory.length - 2);
+      }
       session = {
         baseAnalysis: enriched,
-        analysis: enriched,
+        analysis: effective,
         options,
         readIds: r.diagnostics.filter(d => d.ruleId === 'BR-000' && d.readByYou).map(d => d.id),
         revision,
@@ -485,10 +558,10 @@ export function startApp(shell: string): void {
       document.body.dataset.workerReady = 'true';
       get('#patch-summary').hidden = true;
       get('#reply-error').hidden = true;
-      render();
+      render(Boolean(sameEvidence));
       persist();
-      announce(enriched);
-      window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: enriched }));
+      announce(effective);
+      window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: effective }));
       get('#results-title').focus({ preventScroll: true });
       get('#results').scrollIntoView({ behavior: 'instant', block: 'start' });
     } catch (error) {
@@ -516,7 +589,8 @@ export function startApp(shell: string): void {
     apply.textContent = 'Applying locally…';
     get('#reply-error').hidden = true;
     try {
-      const p: PatchOutput = await engine.patch(request);
+      const primary = acceptedSources.find(source => source.role === 'request');
+      const p: PatchOutput = await engine.patch(request, primary ? analysisSources(primary) : []);
       if (version !== revision) {
         get('#live-status').textContent = 'The request changed while applying the reply. No patch was committed; clarify again.';
         return;
@@ -533,7 +607,7 @@ export function startApp(shell: string): void {
         revisionIntroduced: sessionHistory.length + 1,
       };
       acceptedSources = [...acceptedSources, replySource];
-      const enrichedBase: Analysis = { ...p.analysis, sources: acceptedSources };
+      const enrichedBase: Analysis = { ...p.analysis, sources: p.analysis.sources ? [...p.analysis.sources, ...acceptedSources.filter(source => source.role === 'reply')] : acceptedSources };
       const enrichedPatch: PatchOutput = { ...p, analysis: enrichedBase };
       sessionHistory = appendReply(sessionHistory, enrichedPatch);
       transitionIndex = Math.max(0, sessionHistory.length - 2);
@@ -575,9 +649,10 @@ export function startApp(shell: string): void {
     const readIds = read ? [...new Set([...baseline.readIds, id])] : baseline.readIds.filter(item => item !== id);
     setBusy(true);
     try {
-      const r = await engine.analyze(baseline.analysis.source, baseline.options, readIds);
+      const primary = acceptedSources.find(source => source.role === 'request');
+      const r = await engine.analyze(baseline.analysis.source, baseline.options, readIds, primary ? analysisSources(primary) : []);
       if (version !== revision) return;
-      const enriched = { ...r, sources: acceptedSources };
+      const enriched = { ...r, sources: r.sources ?? acceptedSources };
       const effective = decisionHistory.length ? applyDecisionHistory(enriched, decisionHistory) : enriched;
       session = { ...baseline, baseAnalysis: enriched, analysis: effective, readIds, provenance: provenanceOnAcknowledge(baseline.provenance) };
       render(true);
@@ -635,7 +710,8 @@ export function startApp(shell: string): void {
     onboardingDismissed = saved.onboardingDismissed;
     isDemo = saved.isDemo;
     demoBanner.hidden = !isDemo;
-    acceptedSources = saved.acceptedSources;
+    acceptedSources = saved.acceptedSources.filter(source =>
+      source.role !== 'attachment' || !source.id.startsWith('src:inbox-'));
     decisionHistory = saved.decisionHistory;
     sessionHistory = saved.sessionHistory;
     transitionIndex = saved.transitionIndex;
@@ -652,9 +728,11 @@ export function startApp(shell: string): void {
         analysis: saved.analysis,
         options: saved.options,
         readIds: saved.analysis.diagnostics.filter(d => d.ruleId === 'BR-000' && d.readByYou).map(d => d.id),
-        revision,
+        revision: saved.stale || saved.analysis.source !== saved.sourceText ||
+          (saved.analysis.declaredProjectType !== undefined && saved.analysis.declaredProjectType !== saved.options.declaredProjectType) ? -1 : revision,
       };
-      render();
+      if (fresh()) render();
+      else markResultsStale();
     }
   }
   syncOnboarding();

@@ -25,6 +25,7 @@ const SessionRevisionSchema = z.strictObject({
 const PersistedSessionSchema = z.strictObject({
   version: z.literal(1),
   sourceText: z.string(),
+  stale: z.boolean().optional(),
   options: AnalyzeOptionsSchema,
   baseAnalysis: AnalysisSchema.optional(),
   analysis: AnalysisSchema.optional(),
@@ -39,6 +40,7 @@ const PersistedSessionSchema = z.strictObject({
 export interface PersistedSession {
   version: 1;
   sourceText: string;
+  stale?: boolean;
   options: AnalyzeOptions;
   baseAnalysis?: Analysis;
   analysis?: Analysis;

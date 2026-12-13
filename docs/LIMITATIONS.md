@@ -4,7 +4,7 @@
    - BriefReady uses deterministic, inspectable rules (`packs/website.json`, `packs/general.json`) rather than an LLM. Novel phrasings or domain jargon outside configured rules remain unresolved (`To be confirmed`) rather than guessed.
 
 2. **Website vs. General Coverage**
-   - `website` is the high-coverage pack (`7` required decisions plus `9` advisory slots). `general` is intentionally conservative (`deliverable`, `deadline`, `definition of done`) to avoid false confidence on non-website projects.
+   - `website` is the high-coverage pack (`7` required decisions plus `10` advisory slots). `general` is intentionally conservative (7 required decisions and 4 advisory slots) to avoid false confidence on non-website projects.
 
 3. **No Scanned-Image OCR**
    - PDF extraction uses `pdfjs-dist` for embedded text layers. Scanned/image-only PDFs produce `needs_review` warnings and empty/partial text rather than running client-side OCR.

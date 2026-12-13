@@ -45,7 +45,7 @@ Full documentation of this architecture lives in [`ARCHITECTURE.md`](ARCHITECTUR
 
 - **Request analysis** — `Auto` / `Website` / `General` project-type packs; deterministic
   Web Worker engine via Comlink. Website pack covers 7 required decisions + 10 advisory slots;
-  General pack is intentionally conservative (7 required, 1 advisory) to avoid false confidence
+  General pack is intentionally conservative (7 required, 4 advisory) to avoid false confidence
   outside its tested domain.
 - **Evidence Inbox** — local extraction for `.txt`, `.md`, `.docx` (Mammoth, with
   zip-bomb/ratio guards), and text-layer `.pdf` (PDF.js, with page provenance). Extracted text
@@ -67,12 +67,12 @@ See [`PRD.md`](PRD.md) for full requirement scope, including what's deliberately
 
 ## Measured results (not projected)
 
-Against a 30-fixture synthetic gold set (`tests/fixtures/gold-set.json`):
+The [December 12 baseline CI run](https://github.com/DeekshaKriti07/BriefReady/actions/runs/48945759630) recorded 496 passing unit/property tests, 6 skipped and 44 passing Chromium tests. Its 30-fixture synthetic gold set (`tests/fixtures/gold-set.json`) measured:
 
 | Metric | Score |
 |---|---|
 | Vague-term precision / recall | 0.88 / 0.88 |
-| Missing-decision recall | 0.9793 |
+| Missing-decision recall | 0.9862 |
 | Conflict precision / recall | 1.00 / 1.00 |
 | Reply-mapping accuracy | 0.9667 |
 
