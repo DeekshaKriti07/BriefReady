@@ -42,6 +42,7 @@ test('separate request and reviewed attachment conflict, retain the choice, and 
   await page.locator('#reply-client').check();
   await page.locator('#apply-reply').click();
   await expect(page.locator('#patch-summary')).toContainText('Need by 20 Dec');
+  await expect(page.locator('#patch-summary')).toContainText('2 → 3 of 7 settled');
   await expect(page.locator('#brief-field-pages')).toHaveValue('8 pages');
 });
 

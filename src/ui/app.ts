@@ -2,6 +2,8 @@ import { clearStructuredDraft } from './structured-brief';
 import { createEvidenceInbox } from './evidence-inbox';
 import { activeDecisionForConflict, applyDecisionHistory, reviewDecision } from '../decisions/review';
 import { appendDecision, appendReply, startHistory, type SessionRevision } from '../history/session-history';
+import { fieldDiff } from '../patch/diff';
+import { validateInput } from '../worker-bridge/input';
 import { EngineClient } from '../worker-bridge/client';
 import type { Analysis, AnalyzeOptions, DecisionRecord, ExtractionProvenance, PatchInput, PatchOutput, SourceRecord } from '../contract/schemas';
 import { extractFile } from '../extract/extract';
@@ -71,6 +73,7 @@ export function startApp(shell: string): void {
       version: 1,
       sourceText: editor.text(),
       stale: Boolean(session && !fresh()),
+      provenance: currentProvenance,
       options: optionsFromUI(),
       ...(session ? { baseAnalysis: session.baseAnalysis, analysis: session.analysis } : {}),
       decisionHistory,
@@ -322,10 +325,10 @@ export function startApp(shell: string): void {
     get('#live-status').textContent = `${prefix} ${r.diagnostics.length} diagnostics. ${r.settled} of ${r.total} decisions settled. ${r.gate === 'READY' ? 'READY FOR REVIEW' : 'BLOCKED'}.`;
   };
 
-  const showError = (selector: string, error: unknown) => {
+  const showError = (selector: string, error: unknown, canRetryWorker = false) => {
     get(selector).hidden = false;
     get(selector).textContent = error instanceof Error ? error.message : 'The local check failed. Please try again.';
-    if (selector === '#error') retryWorker.hidden = false;
+    if (selector === '#error') retryWorker.hidden = !canRetryWorker;
   };
 
   const bootWorker = () => {
@@ -346,10 +349,10 @@ export function startApp(shell: string): void {
         .catch(error => {
           button.disabled = false;
           document.body.dataset.workerReady = 'false';
-          showError('#error', error);
+          showError('#error', error, true);
         });
     } catch {
-      showError('#error', new Error('The local worker could not start. Enable browser Web Worker support and reload.'));
+      showError('#error', new Error('The local worker could not start. Enable browser Web Worker support and reload.'), true);
       button.disabled = true;
     }
   };
@@ -494,6 +497,12 @@ export function startApp(shell: string): void {
     if (!engine || busy) return;
     const version = revision;
     const source = editor.text();
+    try {
+      validateInput(source);
+    } catch (error) {
+      showError('#error', error);
+      return;
+    }
     const options = optionsFromUI();
     const runProvenance = provenanceOnAnalyze(currentProvenance, source);
     const readIds = session?.analysis.source === source ? session.readIds : [];
@@ -595,9 +604,7 @@ export function startApp(shell: string): void {
         get('#live-status').textContent = 'The request changed while applying the reply. No patch was committed; clarify again.';
         return;
       }
-      setEditorProgrammatically(p.source);
       const nextProvenance = provenanceOnPatch(baseline.provenance, baseline.analysis.source, p.source);
-      currentProvenance = nextProvenance;
       const replySource: SourceRecord = {
         id: `src:reply:${sessionHistory.length + 1}`,
         role: 'reply',
@@ -606,13 +613,26 @@ export function startApp(shell: string): void {
         text: request.reply,
         revisionIntroduced: sessionHistory.length + 1,
       };
-      acceptedSources = [...acceptedSources, replySource];
-      const enrichedBase: Analysis = { ...p.analysis, sources: p.analysis.sources ? [...p.analysis.sources, ...acceptedSources.filter(source => source.role === 'reply')] : acceptedSources };
-      const enrichedPatch: PatchOutput = { ...p, analysis: enrichedBase };
-      sessionHistory = appendReply(sessionHistory, enrichedPatch);
+      const updatedSources = [...acceptedSources, replySource];
+      const enrichedBase: Analysis = { ...p.analysis, sources: p.analysis.sources ? [...p.analysis.sources, ...updatedSources.filter(source => source.role === 'reply')] : updatedSources };
+      const effective = decisionHistory.length ? applyDecisionHistory(enrichedBase, decisionHistory) : enrichedBase;
+      const enrichedPatch: PatchOutput = {
+        ...p,
+        analysis: effective,
+        brief: effective.brief,
+        blockers: effective.blockers,
+        gate: effective.gate,
+        beforeSettled: baseline.analysis.settled,
+        afterSettled: effective.settled,
+        fieldChanges: fieldDiff(baseline.analysis, effective),
+      };
+      const nextHistory = appendReply(sessionHistory, enrichedPatch);
+      setEditorProgrammatically(p.source);
+      currentProvenance = nextProvenance;
+      acceptedSources = updatedSources;
+      sessionHistory = nextHistory;
       transitionIndex = Math.max(0, sessionHistory.length - 2);
       revision++;
-      const effective = decisionHistory.length ? applyDecisionHistory(enrichedBase, decisionHistory) : enrichedBase;
       session = {
         baseAnalysis: enrichedBase,
         analysis: effective,
@@ -707,6 +727,7 @@ export function startApp(shell: string): void {
 
   const saved = loadSavedSession();
   if (saved) {
+    currentProvenance = provenanceOnAnalyze(saved.provenance, saved.sourceText);
     onboardingDismissed = saved.onboardingDismissed;
     isDemo = saved.isDemo;
     demoBanner.hidden = !isDemo;
@@ -727,6 +748,7 @@ export function startApp(shell: string): void {
         baseAnalysis: saved.baseAnalysis,
         analysis: saved.analysis,
         options: saved.options,
+        provenance: currentProvenance,
         readIds: saved.analysis.diagnostics.filter(d => d.ruleId === 'BR-000' && d.readByYou).map(d => d.id),
         revision: saved.stale || saved.analysis.source !== saved.sourceText ||
           (saved.analysis.declaredProjectType !== undefined && saved.analysis.declaredProjectType !== saved.options.declaredProjectType) ? -1 : revision,
