@@ -71,4 +71,18 @@ test('W5 imports real TXT, MD, DOCX, text-layer PDF and rejects scanned-empty PD
  await page.locator('#request-file').setInputFiles('tests/fixtures/import/scanned-empty.pdf');
  await expect(page.locator('#inbox-list')).toContainText('Extraction failed');
  await expect(page.locator('.cm-content')).toContainText('Build a modern website quickly.');
+ await page.reload();
+ await expect(page.locator('#finding-list')).toContainText('PDF page');
+});
+
+test('an empty request shows a readable error and accepts corrected input', async ({page}) => {
+ await start(page);
+ await page.locator('.cm-content').fill('');
+ await page.locator('#analyze').click();
+ await expect(page.locator('#error')).toHaveText('Paste a project request first.');
+ await expect(page.locator('#retry-worker')).toBeHidden();
+ await page.locator('.cm-content').fill('Build a website.');
+ await page.locator('#analyze').click();
+ await expect(page.locator('#results')).toBeVisible();
+ await expect(page.locator('#error')).toBeHidden();
 });

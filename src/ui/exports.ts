@@ -5,7 +5,7 @@ import {
   JsonExportSchema,
 } from '../contract/schemas';
 import type { Analysis, DecisionRecord, ExtractionProvenance, JsonExport } from '../contract/schemas';
-import { tryAssertEvidence } from '../engine/evidence-guard';
+import { verifiedFieldEvidence } from './workspace-model';
 import type { SessionRevision } from '../history/session-history';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated'};
 export interface ReviewedDraftSnapshot {
@@ -43,10 +43,9 @@ function formatReviewedSections(
    return `${label}: ${manual.value.trim()||'To be confirmed'} [Filled by you — not verified evidence]`;
   }
   if(f.status==='settled'){
-   const src={id:'src:active',text:r.source,eligibility:'accepted' as const};
-   const verified=f.evidenceIds.map(id=>byId.get(id)?.quote).filter((q):q is NonNullable<typeof q>=>Boolean(q&&tryAssertEvidence(src,{sourceId:src.id,quote:q})));
+   const verified=verifiedFieldEvidence(r,f.slot,f.evidenceIds);
    if(!verified.length)return `${label}: To be confirmed`;
-   const loc=verified.map(q=>`“${q.text}” [${q.start}, ${q.end})`).join(', ');
+   const loc=verified.map(d=>`“${d.quote!.text}” [${d.quote!.start}, ${d.quote!.end})${d.sourceId?` from ${d.sourceId}`:""}`).join(', ');
    return `${label}: ${f.value} [Verified${loc?`: ${loc}`:''}]`;
   }
   return `${label}: To be confirmed`;
@@ -159,7 +158,7 @@ export function buildJsonExport(
 ):JsonExport{
  const validated=AnalysisSchema.parse(r);
  const parsedProvenance=provenance?ExtractionProvenanceSchema.parse(provenance):undefined;
- const sourceProvenance=parsedProvenance?.format==='pdf'&&parsedProvenance.pdf?{
+ const sourceProvenance=parsedProvenance?.format==='pdf'&&parsedProvenance.pdf&&!validated.diagnostics.some(d=>d.sourceId&&d.sourceId!=='src:request:1')?{
   format:'pdf' as const,
   pageCount:parsedProvenance.pdf.pageCount,
   pages:parsedProvenance.pdf.pages,

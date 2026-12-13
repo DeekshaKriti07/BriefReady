@@ -1,3 +1,4 @@
+import { applyPatch } from '../../src/patch/apply';
 import { describe, expect, it } from 'vitest';
 import type { SourceRecord } from '../../src/contract/schemas';
 import { analyzeSources } from '../../src/engine/analyze';
@@ -83,4 +84,20 @@ describe('true multi-source conflict handling (Task 2)', () => {
       expect(res.conflicts[0]!.evidence).toEqual(baseline.conflicts[0]!.evidence);
     }
   });
+});
+
+it('retains attachment provenance after applying a client reply through the analysis pipeline', () => {
+  const sources = SOURCES.map(source => source.role === 'request' ? { ...source, id: 'src:request:1' } : source);
+  const source = sources[0]!.text;
+  const patch = applyPatch({ source, reply: 'Need by 20 Dec.', replyAuthor: 'client' }, sources);
+  expect(patch.replyMapping.status).toBe('mapped');
+  const conflict = patch.analysis.conflicts.find(item => item.slot === 'pages')!;
+  const attachmentClaim = conflict.evidence.find(item => item.sourceId === 'src:att-accepted')!;
+  const resolved = reviewDecision(patch.analysis, [], {
+    conflictId: conflict.id, selectedDiagnosticId: attachmentClaim.diagnosticId,
+  });
+  const exported = buildJsonExport(resolved.analysis);
+  expect(exported.decisionHistory[0]?.sourceId).toBe('src:att-accepted');
+  expect(exported.brief.fields.find(item => item.slot === 'pages')?.value).toBe('8 pages');
+  expect(exported.brief.fields.find(item => item.slot === 'deadline')?.value).toBe('Need by 20 Dec');
 });

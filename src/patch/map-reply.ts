@@ -1,7 +1,7 @@
 import type { Analysis, Diagnostic, ReplyMapping } from '../contract/schemas';
 
 function inReply(diagnostic: Diagnostic, replyStart: number): boolean {
-  return Boolean(diagnostic.quote && diagnostic.quote.start >= replyStart);
+  return Boolean((!diagnostic.sourceId || diagnostic.sourceId === 'src:request:1') && diagnostic.quote && diagnostic.quote.start >= replyStart);
 }
 
 export function mapReply(before: Analysis, after: Analysis, replyStart: number): ReplyMapping {
@@ -11,7 +11,7 @@ export function mapReply(before: Analysis, after: Analysis, replyStart: number):
   const unresolvedBySlot = new Map<string, { diagnosticIds: string[]; reason: 'ambiguous' | 'conflict' }>();
 
   for (const conflict of after.conflicts) {
-    if (!conflict.evidence.some(evidence => evidence.quote.start >= replyStart)) continue;
+    if (!conflict.evidence.some(evidence => (!evidence.sourceId || evidence.sourceId === 'src:request:1') && evidence.quote.start >= replyStart)) continue;
     unresolvedBySlot.set(conflict.slot, { diagnosticIds: conflict.evidence.map(evidence => evidence.diagnosticId), reason: 'conflict' });
   }
 

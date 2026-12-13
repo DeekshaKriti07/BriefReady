@@ -3,11 +3,13 @@ import {
   AnalysisSchema,
   AnalyzeOptionsSchema,
   DecisionRecordSchema,
+  ExtractionProvenanceSchema,
   PatchOutputSchema,
   SourceRecordSchema,
   type Analysis,
   type AnalyzeOptions,
   type DecisionRecord,
+  type ExtractionProvenance,
   type SourceRecord,
 } from '../contract/schemas';
 import type { SessionRevision } from '../history/session-history';
@@ -25,6 +27,8 @@ const SessionRevisionSchema = z.strictObject({
 const PersistedSessionSchema = z.strictObject({
   version: z.literal(1),
   sourceText: z.string(),
+  stale: z.boolean().optional(),
+  provenance: ExtractionProvenanceSchema.optional(),
   options: AnalyzeOptionsSchema,
   baseAnalysis: AnalysisSchema.optional(),
   analysis: AnalysisSchema.optional(),
@@ -39,6 +43,8 @@ const PersistedSessionSchema = z.strictObject({
 export interface PersistedSession {
   version: 1;
   sourceText: string;
+  stale?: boolean;
+  provenance?: ExtractionProvenance;
   options: AnalyzeOptions;
   baseAnalysis?: Analysis;
   analysis?: Analysis;

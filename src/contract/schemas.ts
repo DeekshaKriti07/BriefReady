@@ -385,6 +385,8 @@ export const JsonExportSchema = z.strictObject({
 }).superRefine((data, ctx) => {
   validateAnalysisInvariants({ ...data, ...data.readiness }, ctx, ['readiness', 'settled'], ['readiness', 'gate']);
   const conflictById = new Map(data.conflicts.map(conflict => [conflict.id, conflict]));
+  const sourceMap = new Map(data.sources?.map(source => [source.id, source]));
+  const cleared = new Map(data.decisionHistory.filter(record => record.status === 'cleared').map(record => [record.conflictId, record.revision]));
   let lastRevision = 0;
   for (const [index, record] of data.decisionHistory.entries()) {
     if (record.revision <= lastRevision) {
@@ -393,7 +395,7 @@ export const JsonExportSchema = z.strictObject({
     lastRevision = record.revision;
     if (record.status === 'selected') {
       const conflict = conflictById.get(record.conflictId);
-      if (!conflict || !isDecisionValidForConflict(record, conflict, data.source)) {
+      if ((!conflict || !isDecisionValidForConflict(record, conflict, data.source, sourceMap)) && (cleared.get(record.conflictId) ?? 0) <= record.revision) {
         ctx.addIssue({ code: 'custom', path: ['decisionHistory', index], message: 'Selected decision record must match conflict evidence and exact source quote' });
       }
     }
