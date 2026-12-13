@@ -77,6 +77,7 @@ test('W5 imports real TXT, MD, DOCX, text-layer PDF and rejects scanned-empty PD
 
 test('an empty request shows a readable error and accepts corrected input', async ({page}) => {
  await start(page);
+ await page.locator('.cm-content').fill('');
  await page.locator('#analyze').click();
  await expect(page.locator('#error')).toHaveText('Paste a project request first.');
  await expect(page.locator('#retry-worker')).toBeHidden();
