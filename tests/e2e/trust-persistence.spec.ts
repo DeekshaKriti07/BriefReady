@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import spec from '../fixtures/briefready.fixtures.json';
+import spec from '../fixtures/briefready.fixtures.json' with { type: 'json' };
 
 test('legacy sessions are removed and new requests and results do not survive reload', async ({ page }) => {
   await page.goto('/workspace');

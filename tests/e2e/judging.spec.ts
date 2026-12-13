@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import spec from '../fixtures/briefready.fixtures.json';
+import spec from '../fixtures/briefready.fixtures.json' with { type: 'json' };
 const normalise = (value:string) => value.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
 import {test,expect} from './fixtures';
 const REQUEST_TEXT=spec.acceptance.input;
@@ -17,6 +17,9 @@ test('J1 judging core acceptance and exact export formats',async({page})=>{
  await expect(page.locator('.settled-count')).toHaveText('1/7');
  await expect(page.locator('.gate strong')).toHaveText('BLOCKED');
  await page.locator('#tab-questions').click();expect(normalise(await page.locator('#question-copy-text').inputValue())).toBe(normalise(spec.acceptance.chatCopy));
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await page.getByRole('button',{name:'Copy as chat',exact:true}).click();
+ await expect.poll(async()=>normalise(await page.evaluate(()=>navigator.clipboard.readText()))).toBe(normalise(spec.acceptance.chatCopy));
  await page.locator('#client-reply').fill(REPLY_TEXT);await page.locator('#reply-client').check();await page.locator('#reply-owner').check();await page.locator('#apply-reply').click();
  await expect(page.locator('.settled-count')).toHaveText('4/7');await expect(page.locator('.gate strong')).toHaveText('BLOCKED');
  await page.locator('#tab-brief').click();

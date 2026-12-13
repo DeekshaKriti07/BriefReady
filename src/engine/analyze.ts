@@ -225,8 +225,10 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
 
   diagnostics.sort((a, b) => a.ruleId.localeCompare(b.ruleId) || (a.quote?.start ?? Infinity) - (b.quote?.start ?? Infinity));
   ignored.sort((a, b) => a.start - b.start);
-  const urgency = diagnostics.find(d => d.ruleId === 'BR-203' && d.quote?.text.toLowerCase() === 'asap');
-  const dated = diagnostics.find(d => d.ruleId === 'BR-302' && d.status === 'ok' && d.quote);
+  const distant = diagnostics.find(d => d.ruleId === 'BR-302' && /\bnext year$/i.test(d.quote?.text ?? ''));
+  const urgency = diagnostics.find(d => d.ruleId === 'BR-203' &&
+    (distant ? /^(?:asap|urgent|quickly)$/i.test(d.quote?.text ?? '') : d.quote?.text.toLowerCase() === 'asap'));
+  const dated = distant ?? diagnostics.find(d => d.ruleId === 'BR-302' && d.status === 'ok' && d.quote);
   if (urgency?.quote && dated?.quote) {
     diagnostics.push({
       id: id('BR-403', dated.quote.start, dated.quote.end),
@@ -234,7 +236,7 @@ export function analyze(source: string, options: AnalyzeOptions = {}): Analysis 
       slot: 'deadline',
       status: 'warning',
       quote: dated.quote,
-      trace: ['Urgency and an explicit date both appear; ask whether these expectations agree.', `Related urgency at [${urgency.quote.start}, ${urgency.quote.end})`],
+      trace: ['Urgency and a date both appear; ask whether these expectations agree.', `Related urgency at [${urgency.quote.start}, ${urgency.quote.end})`],
       dependencies: [],
     });
   }

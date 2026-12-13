@@ -310,7 +310,27 @@
         [
           "we",
           "provide"
-        ]
+        ],
+        ["i", "will", "provide", "text"],
+        ["i", "will", "provide", "all", "text"],
+        ["i", "will", "provide", "photos"],
+        ["i", "will", "provide", "content"],
+        ["we", "will", "provide", "text"],
+        ["we", "will", "provide", "all", "text"],
+        ["we", "will", "provide", "photos"],
+        ["we", "will", "provide", "content"],
+        ["i'll", "supply", "text"],
+        ["i'll", "supply", "all", "text"],
+        ["i'll", "supply", "photos"],
+        ["i'll", "supply", "content"],
+        ["i", "can", "provide", "text"],
+        ["i", "can", "provide", "all", "text"],
+        ["i", "can", "provide", "photos"],
+        ["i", "can", "provide", "content"],
+        ["we'll", "send", "text"],
+        ["we'll", "send", "all", "text"],
+        ["we'll", "send", "photos"],
+        ["we'll", "send", "content"]
       ],
       "capture": "clause",
       "slot": "contentOwner",

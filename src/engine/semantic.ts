@@ -152,7 +152,7 @@ function extractDeliverables(tokens: Token[], pack: Pack): SemanticHit[] {
     let firstMod = i;
     for (let j = i - 1; j >= Math.max(0, i - 3); j--) {
       const tok = tokens[j]!;
-      if (blockedModifiers.has(tok.lower) || /^\d/.test(tok.lower) || tok.lower.endsWith('-page') || tok.lower === ',') break;
+      if (blockedModifiers.has(tok.lower) || /[^\p{Script=Latin}\p{M}'’-]/u.test(tok.text) || /^\d/.test(tok.lower) || tok.lower.endsWith('-page') || tok.lower === ',') break;
       firstMod = j;
     }
     const startTok = tokens[firstMod]!;
@@ -172,11 +172,22 @@ function extractDeliverables(tokens: Token[], pack: Pack): SemanticHit[] {
 }
 
 function extractPages(tokens: Token[], clause: Segment): SemanticHit[] {
-  const hits: SemanticHit[] = [];
+  const ranges = [...clause.text.matchAll(/\b\d+\s*(?:to|[-–—])\s*\d+\s+pages?\b/gi)];
+  const hits: SemanticHit[] = ranges.map(match => ({
+    ruleId: 'BR-303',
+    slot: 'pages',
+    status: 'warning',
+    polarity: 'hedged',
+    start: clause.start + match.index,
+    end: clause.start + match.index + match[0].length,
+    trace: ['BR-303: page count range requires clarification'],
+  }));
 
   // 1. Hyphenated N-page / word-page (e.g. "5-page", "five-page", "one-page", "twenty-page")
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i]!;
+    if (hits.some(hit => hit.status === 'warning' &&
+      tok.start >= hit.start && tok.end <= hit.end)) continue;
     const m = tok.lower.match(/^([a-z0-9-]+)-page$/);
     if (m) {
       const numPart = m[1]!;
@@ -384,6 +395,16 @@ function extractDeadlines(tokens: Token[], hasReferenceDate: boolean): SemanticH
       const startTok = tokens[startIdx]!;
       const endTok = tokens[endIdx]!;
       const hedged = hasHedgeNear(tokens, startIdx, endIdx);
+      if (!yearStr && tokens[i + 2]?.lower === 'next' && tokens[i + 3]?.lower === 'year') {
+        const end = tokens[i + 3]!.end;
+        hits.push({
+          ruleId:'BR-302', slot:'deadline', status:'warning', polarity:'hedged',
+          start:startTok.start, end, constraint,
+          trace:['BR-302: relative year needs an explicit year'],
+        });
+        i += 3;
+        continue;
+      }
       const canonical = yearStr ? `${yearStr}-${m}-${pad2(d)}` : `${m}-${pad2(d)}`;
       hits.push({
         ruleId: 'BR-302',
@@ -539,7 +560,9 @@ function extractCoordinatedFeatures(tokens: Token[], clause: Segment): SemanticH
   const coordIdx = tokens.findIndex((t, idx) => {
     if (idx >= tokens.length - 1) return false;
     const nxt = tokens[idx + 1]!.lower;
-    if (t.lower === 'to' && !['be', 'launch', 'complete', 'completed', 'confirm', 'need', 'needs', 'needed', 'used', 'able'].includes(nxt)) return true;
+    if (t.lower === 'to' && /\b(?:need|needs|want|wants|must|should|allow|allows|enable|enables|features|include|includes|required|website|site|app|application|portal|which is used)\b/i.test(
+      clause.text.slice(0, t.start - clause.start),
+    ) && !['be', 'launch', 'complete', 'completed', 'confirm', 'need', 'needs', 'needed', 'used', 'able'].includes(nxt)) return true;
     if (['including', 'supporting', 'allowing'].includes(t.lower)) return true;
     if (t.lower === 'with' && !tokens.slice(idx + 1).some(x => ['page', 'pages'].includes(x.lower))) return true;
     return false;
