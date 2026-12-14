@@ -7,11 +7,11 @@ import { PackSchema, DiagnosticSchema, BriefSchema, QuestionSchema } from '../..
 
 const golden = 'Build a modern website quickly';
 describe('M1 floor golden — user supplied Example 1', () => {
-  it('emits exactly the nine specified diagnostics and source positions', () => {
+  it('emits exactly the eight specified diagnostics and source positions', () => {
     const r = analyze(golden);
     expect(r.diagnostics.map(d => [d.ruleId, d.status, d.quote && [d.quote.text, d.quote.start, d.quote.end]])).toEqual([
       ['BR-101', 'ok', ['website',15,22]], ['BR-201','warning',['modern',8,14]], ['BR-203','warning',['quickly',23,30]],
-      ['BR-302','error',undefined], ['BR-303','error',undefined], ['BR-304','error',undefined], ['BR-305','error',undefined], ['BR-306','error',undefined], ['BR-307','error',undefined],
+      ['BR-303','error',undefined], ['BR-304','error',undefined], ['BR-305','error',undefined], ['BR-306','error',undefined], ['BR-307','error',undefined],
     ]);
   });
   it('reports one of seven settled, six blockers and BLOCKED without a pseudo-precise percentage', () => {

@@ -7,7 +7,7 @@ import {sourceChip} from './structured-brief';
 export function renderLedger(
  host:HTMLElement,
  analysis:Analysis,
- select:(start:number,end:number)=>void,
+ select:(start:number,end:number,sourceId?:string)=>void,
  provenance?:ExtractionProvenance,
  decisionHistory:readonly DecisionRecord[]=[],
  onDecision?:(conflictId:string,selectedDiagnosticId?:string,rationale?:string)=>void,
@@ -60,7 +60,7 @@ export function renderLedger(
  }
  const decisions=node('div','decision-ledger');for(const field of analysis.brief.fields){const row=node('section','ledger-decision');row.append(node('h4','',slotLabels[field.slot]??field.slot),node('p',field.status==='settled'?'':'unresolved-value',field.status==='settled'?field.value:'To be confirmed'),node('p','brief-note',field.status==='settled'?'Settled from verified evidence; inspect its source.':'Unresolved · not a confirmed requirement.'));for(const d of verifiedFieldEvidence(analysis,field.slot,field.evidenceIds)){const chip=sourceChip(analysis,d.id,select,provenance);if(chip)row.append(chip);}decisions.append(row);}host.append(decisions);
 }
-export function renderReplyMapping(host:HTMLElement,before:Analysis|undefined,patch:PatchOutput|undefined,select:(start:number,end:number)=>void):void{
+export function renderReplyMapping(host:HTMLElement,before:Analysis|undefined,patch:PatchOutput|undefined,select:(start:number,end:number,sourceId?:string)=>void):void{
  host.replaceChildren(node('h3','','Reply-to-question mapping'));
  if(!before||!patch){host.append(node('p','brief-note','Apply a reviewed client reply to inspect its question mapping. A suggestion is not confirmation.'));return;}
  const feed=replyFeed(patch,before);
@@ -87,7 +87,7 @@ export function renderScopeChanges(
  history:readonly SessionRevision[],
  transitionIndex:number,
  onSelectTransition:(index:number)=>void,
- select:(start:number,end:number)=>void,
+ select:(start:number,end:number,sourceId?:string)=>void,
  decisionHistory:readonly DecisionRecord[]=[],
 ):void{
  host.replaceChildren(node('h3','','Reply & Scope changes'));

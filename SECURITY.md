@@ -14,7 +14,7 @@ check you can reproduce yourself.
 | Worker boundary is validated, not trusted | `src/worker-bridge/client.ts` parses every payload with Zod (`validateInput`) before it reaches the engine |
 | Every settled field has a verifiable source quote | `src/engine/verify.ts`'s `verifiedDiagnostics()` re-checks `source.slice(start,end) === quote.text` at render time, independent of what the engine proposed |
 | Bounded resource usage on untrusted files | `src/extract/extract.ts` enforces file-size, pixel-count, page-count, and character caps, plus a time-boxed extraction watchdog |
-| No raw binary persistence | `src/ui/storage.ts` — only non-binary session state is written to `localStorage`, capped at 50,000 UTF-16 units |
+| No workspace persistence | `src/ui/storage.ts` removes the legacy session key and does not read or write session content |
 | Vendored runtime/WASM assets | PDF.js worker and web fonts are served under `'self'`, never fetched from a CDN at runtime |
 
 ## What is explicitly out of scope (and why)

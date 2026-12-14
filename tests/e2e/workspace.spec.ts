@@ -71,4 +71,53 @@ test('W5 imports real TXT, MD, DOCX, text-layer PDF and rejects scanned-empty PD
  await page.locator('#request-file').setInputFiles('tests/fixtures/import/scanned-empty.pdf');
  await expect(page.locator('#inbox-list')).toContainText('Extraction failed');
  await expect(page.locator('.cm-content')).toContainText('Build a modern website quickly.');
+ await page.reload();
+ await expect(page.locator('#results')).toBeHidden();
+});
+
+test('an empty request shows a readable error and accepts corrected input', async ({page}) => {
+ await start(page);
+ await page.locator('.cm-content').fill('');
+ await page.locator('#analyze').click();
+ await expect(page.locator('#error')).toHaveText('Paste a project request first.');
+ await expect(page.locator('#retry-worker')).toBeHidden();
+ await page.locator('.cm-content').fill('Build a website.');
+ await page.locator('#analyze').click();
+ await expect(page.locator('#results')).toBeVisible();
+ await expect(page.locator('#error')).toBeHidden();
+});
+
+test('a later negation warns beside the settled Pages field without changing readiness', async ({page}) => {
+ await start(page);
+ await page.locator('.cm-content').fill('Website for a fictional bookmark shop. 6 pages. We no longer need 6 pages.');
+ await page.locator('#analyze').click();
+ await expect(page.locator('.settled-count')).toHaveText('2/7');
+ await page.locator('#tab-brief').click();
+ await expect(page.locator('#brief-field-pages')).toHaveValue('6 pages');
+ await expect(page.locator('#field-warning-pages')).toHaveText('Review needed: Later wording may withdraw this requirement. Confirm it with the client before relying on this field.');
+});
+
+test('LOOP-v3 displays and copies individual verified feature quotes with offsets', async ({page}) => {
+ await start(page);
+ await page.locator('#client-reply').fill(REPLY_TEXT);
+ await page.locator('#reply-client').check();
+ await page.locator('#reply-owner').check();
+ await page.locator('#apply-reply').click();
+ await expect(page.locator('.settled-count')).toHaveText('4/7');
+ await page.locator('#client-reply').fill('Visitors should be able to book a call and send a contact message. It is done when I approve the staging site. My budget is a fixed 50,000 rupees.');
+ await page.locator('#reply-client').check();
+ await page.locator('#apply-reply').click();
+ await expect(page.locator('.settled-count')).toHaveText('7/7');
+ await page.locator('#tab-brief').click();
+ const field=page.locator('[data-slot="features"]');
+ await expect(field.locator('textarea')).toHaveValue('book a call\nsend a contact message');
+ const lines=field.locator('.brief-evidence-line');
+ await expect(lines).toHaveCount(2);
+ await expect(lines.nth(0)).toContainText('[148, 159)');
+ await expect(lines.nth(1)).toContainText('[164, 186)');
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await page.locator('#copy-text').click();
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain('Features: “book a call” [148, 159) [Verified]\nFeatures: “send a contact message” [164, 186) [Verified]');
+ await field.locator('textarea').fill('My edit');
+ await expect(field.locator('#field-status-features')).toContainText('Filled by you');
 });

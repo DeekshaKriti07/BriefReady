@@ -3,24 +3,26 @@ import {tryAssertEvidence} from '../engine/evidence-guard';
 import type {SessionRevision} from '../history/session-history';
 import {get,node} from './dom';
 import {formatReviewedMarkdown,formatReviewedText,type ReviewedDraftSnapshot} from './exports';
-import {draftFields,draftFieldText,slotLabels,verifiedFieldEvidence,type DraftField} from './workspace-model';
+import {evidenceSource,hasLaterNegation,splitVerifiedChecklist,evidenceExcerpt,draftFields,draftFieldText,slotLabels,verifiedFieldEvidence,type DraftField} from './workspace-model';
 interface ChecklistItem {value:string;original:string;ids:string[];edited:boolean;checked:boolean}
 interface Draft {source:string;fields:DraftField[];items:ChecklistItem[];freeform?:string}
 let cached:Draft|undefined;
 export function clearStructuredDraft():void{cached=undefined;}
-export function sourceChip(analysis:Analysis,id:string,select:(start:number,end:number)=>void,provenance?:ExtractionProvenance,manual=false):HTMLButtonElement|undefined{
+export function sourceChip(analysis:Analysis,id:string,select:(start:number,end:number,sourceId?:string)=>void,provenance?:ExtractionProvenance,manual=false):HTMLButtonElement|undefined{
  const d=analysis.diagnostics.find(d=>d.id===id);
  if(!d?.quote)return;
- const verified=tryAssertEvidence({id:'src:active',text:analysis.source,eligibility:'accepted',...(provenance?.format==='pdf'&&provenance.pdf?{pages:provenance.pdf.pages}:{})},{sourceId:'src:active',quote:d.quote});
+ const source=evidenceSource(analysis,d.sourceId);
+ if(!source)return;
+ const verified=tryAssertEvidence({...source,pages:source.pages??(!d.sourceId||d.sourceId==='src:request:1'?provenance?.pdf?.pages:undefined)},{sourceId:source.id,quote:d.quote});
  if(!verified)return;
  const q=verified.quote,pages=verified.pages??[];
- const title=`${manual?'Original source':'Source'} [${q.start}, ${q.end}) · line ${verified.line}${pages.length?' · PDF p. '+pages.join(', '):''}`;
- const chip=node('button','provenance-chip',`${title}: ${q.text}`);chip.type='button';chip.setAttribute('aria-label',`${title}: ${q.text}${manual?'; does not verify your edits':''}`);chip.addEventListener('click',()=>select(q.start,q.end));return chip;
+ const title=`${source.filename??(manual?'Original source':'Source')} [${q.start}, ${q.end}) · line ${verified.line}${pages.length?' · PDF p. '+pages.join(', '):''}`;
+ const chip=node('button','provenance-chip',`${title}: ${q.text}`);chip.type='button';chip.setAttribute('aria-label',`${title}: ${q.text}${manual?'; does not verify your edits':''}`);chip.addEventListener('click',()=>select(q.start,q.end,d.sourceId));return chip;
 }
 export function renderStructuredBrief(
  host:HTMLElement,
  analysis:Analysis,
- select:(start:number,end:number)=>void,
+ select:(start:number,end:number,sourceId?:string)=>void,
  preserve:boolean,
  provenance:ExtractionProvenance|undefined,
  onCopy:(content:string,fallback:HTMLTextAreaElement,feedback:HTMLElement)=>void,
@@ -29,14 +31,28 @@ export function renderStructuredBrief(
  decisionHistory:readonly DecisionRecord[]=[],
  revisions:readonly SessionRevision[]=[],
 ):void{
- if(!preserve||!cached||cached.source!==analysis.source)cached={source:analysis.source,fields:draftFields(analysis),items:analysis.brief.checklist.map(c=>({value:c.text,original:c.text,ids:[...c.evidenceIds],edited:false,checked:false}))};
+ if(!preserve||!cached||cached.source!==analysis.source)cached={source:analysis.source,fields:draftFields(analysis),items:splitVerifiedChecklist(analysis).map(c=>({value:c.text,original:c.text,ids:[...c.evidenceIds],edited:false,checked:false}))};
+ else {
+  const previous = cached;
+  previous.fields = draftFields(analysis).map(field => {
+   const old = previous.fields.find(candidate => candidate.slot === field.slot);
+   return old?.edited ? {...field, value:old.value, edited:true} : field;
+  });
+  const manualItems = previous.items.filter(item => item.edited);
+  const generatedItems = splitVerifiedChecklist(analysis).filter(item =>
+   !manualItems.some(manual => manual.ids.some(id => item.evidenceIds.includes(id))));
+  previous.items = [...generatedItems.map(item => ({
+   value:item.text, original:item.text, ids:[...item.evidenceIds], edited:false,
+   checked:previous.items.some(old => !old.edited && old.checked && old.original === item.text),
+  })), ...manualItems];
+ }
  const draft=cached,controls:(HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement)[]=[];
  const heading=node('div','panel-heading');heading.append(node('h3','','Your source-bound draft'));host.append(heading,node('p','brief-note','Unresolved fields are not facts. Edits and checklist ticks are yours: they never settle engine decisions or change readiness. Source chips verify the original wording only.'));
  const fields=node('div','brief-field-grid');
  const raw=node('textarea','brief-text');raw.id='brief-text';raw.rows=12;raw.maxLength=100000;
  const editTag=node('p','manual-edit-note');editTag.id='brief-edit-status';editTag.setAttribute('role','status');
  const feedback=node('p','copy-feedback');feedback.setAttribute('role','status');
- const compose=()=>['PROJECT BRIEF',...draft.fields.map(draftFieldText),'','DELIVERABLES CHECKLIST',...draft.items.map(item=>`[${item.checked?'x':' '}] ${item.value||'To be confirmed'}${item.edited?' [Filled by you]':''}`),'','Manual additions are not verified requirements.'].join('\n');
+ const compose=()=>['PROJECT BRIEF',...draft.fields.map(field=>draftFieldText(field,analysis)),'','DELIVERABLES CHECKLIST',...draft.items.map(item=>`[${item.checked?'x':' '}] ${item.value||'To be confirmed'}${item.edited?' [Filled by you]':''}`),'','Manual additions are not verified requirements.'].join('\n');
  const update=()=>{raw.value=draft.freeform??compose();raw.dataset.edited=String(Boolean(draft.freeform!==undefined||draft.fields.some(f=>f.edited)||draft.items.some(i=>i.edited||i.checked)));editTag.textContent=draft.freeform!==undefined?'Filled by you · Free-form mode. Structured fields are locked to protect these edits.':raw.dataset.edited==='true'?'Filled by you · Manual draft edits do not change evidence or readiness.':'Generated from verified quotes; unresolved fields remain To be confirmed.';for(const c of controls)c.disabled=draft.freeform!==undefined;};
  for(const field of draft.fields){
   const card=node('section','brief-field');card.dataset.slot=field.slot;
@@ -46,10 +62,29 @@ export function renderStructuredBrief(
   state.id=`field-status-${field.slot}`;controls.push(input);
   input.addEventListener('input',()=>{field.value=input.value;field.edited=true;state.className='manual-edit-note';state.textContent='Filled by you · not verified evidence';update();});
   const evidence=node('div','provenance-list');
-  for(const d of verifiedFieldEvidence(analysis,field.slot,field.evidenceIds)){const chip=sourceChip(analysis,d.id,select,provenance,true);if(chip)evidence.append(chip);}
+  const spans=verifiedFieldEvidence(analysis,field.slot,field.evidenceIds);
+  for(const d of spans){
+   const chip=sourceChip(analysis,d.id,select,provenance,true);
+   if(!chip)continue;
+   if(spans.length>1){
+    const line=node('div','brief-evidence-line');
+    line.style.flexBasis='100%';
+    line.append(chip);
+    evidence.append(line);
+   }else evidence.append(chip);
+  }
   if(!evidence.children.length)evidence.append(node('span','unresolved-value','No verified source for this field.'));
-  const print=node('p','print-draft-value',field.value||'To be confirmed');input.addEventListener('input',()=>{print.textContent=field.value||'To be confirmed';});
-  card.append(label,state,input,print,evidence);fields.append(card);
+  const print=node('p','print-draft-value',field.value||'To be confirmed');
+  if(!field.edited&&spans.length>1)print.replaceChildren(...spans.flatMap((span,index)=>index?[node('br'),node('span','',evidenceExcerpt(span))]:[node('span','',evidenceExcerpt(span))]));
+  input.addEventListener('input',()=>{print.textContent=field.value||'To be confirmed';});
+  card.append(label,state,input,print,evidence);
+  if (hasLaterNegation(analysis, field.slot, field.evidenceIds)) {
+   const warning = node('p', 'unresolved-value', 'Review needed: Later wording may withdraw this requirement. Confirm it with the client before relying on this field.');
+   warning.id = `field-warning-${field.slot}`;
+   input.setAttribute('aria-describedby', `${state.id} ${warning.id}`);
+   card.append(warning);
+  }
+  fields.append(card);
  }
  host.append(fields);
  const checklist=node('section','draft-checklist');checklist.append(node('h3','','Your editable checklist'),node('p','brief-note','Check marks record your review, not client approval. At most 20 items.'));
@@ -80,5 +115,5 @@ export function renderStructuredBrief(
  const json=node('button','secondary-button','Download verified JSON');json.id='download-json';json.type='button';json.addEventListener('click',()=>onJson(feedback));
  const print=node('button','secondary-button','Print');print.id='print-brief';print.type='button';print.addEventListener('click',()=>window.print());
  actions.append(copyMd,dlMd,copyTxt,dlTxt,json,print);
- advanced.append(label,raw,reset);host.append(editTag,actions,feedback,advanced,node('p','brief-note','Verified JSON exports engine evidence and conflict decision history, not manual draft edits. Markdown and plain-text exports include your labelled edits. Nothing is saved after a reload.'));update();
+ advanced.append(label,raw,reset);host.append(editTag,actions,feedback,advanced,node('p','brief-note','Verified JSON exports engine evidence and conflict decision history, not manual draft edits. Markdown and plain-text exports include your labelled edits. Manual draft edits are kept in this tab only.'));update();
 }

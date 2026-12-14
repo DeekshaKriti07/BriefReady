@@ -1,0 +1,4 @@
+[
+  {"id":"CON-1","status":"DISPUTE","date":"2026-12-13","reason":"Need-led comma list is only partially interpreted. A complete-list boundary and two-span alert require coordinated parser and display changes."},
+  {"id":"FULL-1","status":"DISPUTE","date":"2026-12-13","reason":"All seven slots settle but unmatched fragments require a human read before READY."}
+]

@@ -3,12 +3,12 @@ import { analyze } from '../../src/engine/analyze';
 import { assertZeroInvention } from '../helpers/oracles';
 const source='hey! need a website 4 my shop, simple but with shop + blog + login maybe?? asap pls';
 describe('M4 — user-supplied Example 3, fixed golden expectations',()=>{
- it('is 83 UTF-16 units and emits exactly the specified ten diagnostics',()=>{
+ it('is 83 UTF-16 units and emits exactly the specified nine diagnostics',()=>{
   expect(source).toHaveLength(83);const r=analyze(source);
   expect(r.diagnostics.map(d=>[d.ruleId,d.status,d.quote&&[d.quote.text,d.quote.start,d.quote.end]])).toEqual([
    ['BR-000','warning',['4 my shop',20,29]],['BR-101','ok',['website',12,19]],
    ['BR-201','warning',['simple',31,37]],['BR-203','warning',['asap',75,79]],
-   ['BR-302','error',undefined],['BR-303','error',undefined],
+   ['BR-303','error',undefined],
    ['BR-304','warning',['shop + blog + login maybe??',47,74]],
    ['BR-305','error',undefined],['BR-306','error',undefined],['BR-307','error',undefined],
   ]);

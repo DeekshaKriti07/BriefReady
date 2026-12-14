@@ -15,3 +15,7 @@ There are no generated raster artworks or videos in this edition. Font and runti
 AI assistance was used to inspect, design, implement and test the incremental conflict-detection and reply-mapping changes in PR #1. The contribution adds canonical scalar comparisons, negation-aware conflict handling, ambiguity-safe replies, conflict-specific questions, UI explanations and JSON conflict evidence. It was manually integrated with the existing JSON export and TXT/MD/PDF/DOCX extraction/provenance contracts rather than replacing them.
 
 This PR does not claim the complete multi-source intelligence layer. Source IDs, source roles, per-source reviewed-evidence eligibility and pack-version tracking are explicitly deferred to a separate design shared with the backend/extraction owner.
+
+### PDF dependency disclosure
+
+- `pdfjs-dist` 6.5.438 (Mozilla PDF.js distribution), **Apache-2.0**. Used to extract text from PDF attachments in the browser. Vite emits the PDF worker as a same-origin build asset. See [third-party notices](../public/THIRD-PARTY-NOTICES.txt).

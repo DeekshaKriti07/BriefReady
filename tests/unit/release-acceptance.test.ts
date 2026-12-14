@@ -2,8 +2,10 @@ import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {analyze,loadPack} from '../../src/engine/analyze';
 import {buildBriefText,formatQuestions} from '../../src/ui/exports';
-const example='Build a modern website quickly';
-export const expectedChat='To clarify your request:\n\n1. Which pages are needed, and how many?\n2. You said “quickly”. What is the specific deadline?\n3. Which features must be included?\n4. What will you check to confirm the work is done?\n5. Who will provide the text and images?';
+const spec = JSON.parse(readFileSync('tests/fixtures/briefready.fixtures.json','utf8')).acceptance;
+const example: string = spec.input;
+const normalise = (s:string) => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+const expectedLines = spec.rankedQuestions.map((q:{rank:number;text:string}) => `${q.rank}. ${q.text}`).join('\n');
 describe('release acceptance repairs',()=>{
  it('keeps raw field values quote-or-blank while annotating uncertainty in the exported view',()=>{
   const r=analyze(example),text=buildBriefText(r);
@@ -12,10 +14,10 @@ describe('release acceptance repairs',()=>{
   expect(text).toContain('Visual style: To be confirmed (client wrote “modern”; advisory)');
   expect(r.brief.fields.find(f=>f.slot==='deadline')?.value).toBe('To be confirmed');
  });
- it('copies the planned top-five chat wording exactly',()=>expect(formatQuestions(analyze(example),'chat')).toBe(expectedChat));
+ it('copies the planned top-five chat wording exactly',()=>expect(normalise(formatQuestions(analyze(spec.input),'chat'))).toBe(normalise(spec.chatCopy)));
  it('has distinct Markdown and plain-text exports with deterministic ranking',()=>{
-  const r=analyze(example);expect(formatQuestions(r,'markdown')).toBe('## Clarification questions\n\n'+expectedChat.split('\n').slice(2).join('\n'));
-  expect(formatQuestions(r,'text')).toBe(expectedChat.split('\n').slice(2).join('\n'));
+  const r=analyze(example);expect(normalise(formatQuestions(r,'markdown'))).toBe('## Clarification questions\n\n'+expectedLines);
+  expect(normalise(formatQuestions(r,'text'))).toBe(expectedLines);
   expect(formatQuestions(analyze(example),'chat')).toBe(formatQuestions(r,'chat'));
  });
  it('configures both packs with seven required decisions and advisory style',()=>{

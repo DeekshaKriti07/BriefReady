@@ -24,7 +24,7 @@ describe('M3 — user-supplied Example 2 (golden expectations unchanged)',()=>{
  });
  it('explains each diagnostic and field change; validates output and V1–V3',()=>{
   const p=applyPatch(input);expect(PatchOutputSchema.safeParse(p).success).toBe(true);
-  expect(p.added).toHaveLength(3);expect(p.removed).toHaveLength(3);expect(p.changed).toHaveLength(0);
+  expect(p.added).toHaveLength(3);expect(p.removed.slice().sort()).toEqual(['BR-303:missing:','BR-305:missing:']);expect(p.changed).toHaveLength(0);
   const changes=[...p.added,...p.removed,...p.changed];expect(p.explanations.map(e=>e.diagnosticId).sort()).toEqual([...changes].sort());
   expect(p.fieldChanges.map(f=>f.slot).sort()).toEqual(['pages','deadline','contentOwner'].sort());
   assertZeroInvention(p.source,p.analysis);

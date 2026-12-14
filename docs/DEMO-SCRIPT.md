@@ -21,4 +21,4 @@
 
 5. **Verified Exports & Privacy Reset (2:35–3:00)**
    - Export **Reviewed Markdown**, **Plain Text**, and **Verified JSON (`schemaVersion: 1.2.0`)**, highlighting `[Verified: “...” [start, end)]`, `[Filled by you]`, and `To be confirmed`.
-   - Click **Clear saved data** to wipe local persistence (`briefready:session:v1`).
+   - Click **Clear** to reset the workspace. Reloading also discards it.

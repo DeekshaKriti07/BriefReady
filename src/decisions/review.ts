@@ -150,7 +150,7 @@ export function reviewDecision(
   const revision = maxRevision + 1;
   const id = `${conflict.id}:rev-${revision}`;
 
-  const sourceId = input.sourceId ?? 'src:request:1';
+  const sourceId = input.sourceId ?? conflict.evidence.find(item => item.diagnosticId === input.selectedDiagnosticId)?.sourceId ?? 'src:request:1';
   const decidedBy = input.decidedBy?.trim() || 'user';
   const timestamp = (input.now ?? (() => new Date().toISOString()))();
   const rationale = input.rationale?.trim() ? input.rationale.trim() : undefined;

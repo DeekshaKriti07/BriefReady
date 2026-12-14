@@ -10,7 +10,7 @@ import {
 } from '../../src/ui/exports';
 
 describe('reviewed Markdown and plain-text exports', () => {
-  it('includes brief, checklist, questions, blockers, verified/manual labels, conflict decisions, and revision summary without percentages', () => {
+  it('includes brief, checklist, questions, blockers, verified/manual labels, conflict decisions, and revision summary with settled percentage', () => {
     const base = analyze('website. 5 pages. 8 pages.');
     const v1 = startHistory(base);
     const conflict = base.conflicts[0]!;
@@ -58,7 +58,7 @@ describe('reviewed Markdown and plain-text exports', () => {
       expect(output).toContain('src:active');
       expect(output).toContain('accepted');
       expect(output).toContain('completenessScore:');
-      expect(output).not.toMatch(/\d+%/);
+      expect(output).toMatch(/required decisions settled \| \d+%/);
     }
     expect(md).toContain('# BriefReady Reviewed Brief');
     expect(txt).toContain('BRIEFREADY REVIEWED BRIEF');
