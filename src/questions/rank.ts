@@ -27,7 +27,7 @@ export function rank(pack:Pack,diagnostics:Diagnostic[],brief:Brief,conflicts:Co
     const dependents=diagnostics.filter(d=>d.dependencies.includes(slot.id)).length;
     const vague=slot.id==='deadline'?relevant.find(d=>d.ruleId==='BR-203')?.quote?.text:undefined;
     const style=slot.advisory?relevant.map(d=>d.quote?.text).filter(Boolean).join(', '):undefined;
-    const text=vague?`You said “${vague}”. What is the specific deadline?`:style?`What does “${style}” mean to you?`:slot.question??`Please confirm: ${slot.label}.`;
+    const text=vague?(pack.id==='website'?`What date do you need it live by? You mentioned “${vague}”.`:`You said “${vague}”. What is the specific deadline?`):style?`What does “${style}” mean to you?`:slot.question??`Please confirm: ${slot.label}.`;
     questions.push({ruleId:chosen.ruleId,slot:slot.id,text,severity,weight:slot.weight,dependents,priority:10*severity+3*slot.weight+2*dependents});
   }
   return questions.sort((a,b)=>b.priority-a.priority||a.ruleId.localeCompare(b.ruleId));

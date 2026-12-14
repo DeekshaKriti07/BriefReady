@@ -1,7 +1,7 @@
 import {renderStructuredBrief} from './structured-brief';
 import {renderLedger,renderScopeChanges,renderReplyMapping} from './intelligence-panels';
 import type {SessionRevision} from '../history/session-history';
-import {matchesFilter,type ReviewFilter} from './workspace-model';
+import {evidenceSource,matchesFilter,type ReviewFilter} from './workspace-model';
 import type { Analysis } from '../engine/analyze';
 import { findPdfPagesForSpan } from '../contract/schemas';
 import type { DecisionRecord, Diagnostic, ExtractionProvenance, PatchOutput, PdfPageSpan } from '../contract/schemas';
@@ -11,7 +11,7 @@ import {verifiedDiagnostics} from '../engine/verify';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated',style:'Style'};
 const status={ok:{label:'Confirmed',icon:'✓',className:'confirmed'},warning:{label:'Unclear',icon:'~',className:'unclear'},error:{label:'Missing',icon:'!',className:'missing'}};
 
-export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,pdfPages?:readonly PdfPageSpan[],conflicted=false):HTMLElement{
+export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,end:number,sourceId?:string)=>void,onRead?:(id:string,read:boolean)=>void,pdfPages?:readonly PdfPageSpan[],conflicted=false):HTMLElement{
   const row=node('article',`diagnostic diagnostic-${d.status}`);row.id=`finding-${d.id}`;row.tabIndex=-1;const s=status[d.status];
   const top=node('div','diagnostic-top');const badge=node('span',`diagnostic-badge ${s.className}`,conflicted&&d.status==='ok'?'↔ Verified wording':`${s.icon} ${s.label}`);
   top.append(badge,node('span','rule-id',d.ruleId),node('h4','',d.slot?labels[d.slot]??d.slot:'Human read needed'));row.append(top);
@@ -46,35 +46,25 @@ export function diagnosticRow(d:Diagnostic,source:string,select:(start:number,en
   return row;
 }
 
-let lastRenderedScore:number|undefined;
 function renderReadiness(r:Analysis):void{
   const host=get('#readiness');host.replaceChildren();
   const banner=node('div',`readiness-banner ${r.gate==='READY'?'ready':'blocked'}`);
   const gate=node('div','gate');gate.append(node('span','gate-icon',r.gate==='READY'?'✓':'!'),node('strong','',r.gate==='READY'?'READY FOR REVIEW':'BLOCKED'));
   const summary=node('div','readiness-summary');summary.append(node('strong','',`${r.settled} of ${r.total} required decisions have verified evidence`),node('span','',r.blockers.length?`${r.blockers.length} blockers · Resolve these before work starts.`:'No configured clarification blockers remain.'));
   const meter=node('div','readiness-meter');
-  const scoreVal=r.completenessScore??Math.round((r.settled/r.total)*100);
-  const scoreEl=node('strong','settled-count',`${r.settled}/${r.total}`);
-  const completenessEl=node('span','completeness-score',`Completeness: ${scoreVal}/100`);completenessEl.id='completeness-score';
-  if(lastRenderedScore!==undefined&&lastRenderedScore!==scoreVal&&typeof window!=='undefined'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-    const from=lastRenderedScore,to=scoreVal,start=performance.now(),dur=280;
-    const step=(now:number)=>{
-      const p=Math.min(1,(now-start)/dur);
-      completenessEl.textContent=`Completeness: ${Math.round(from+(to-from)*p)}/100`;
-      if(p<1)requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-  lastRenderedScore=scoreVal;
-  meter.append(scoreEl,node('span','','decisions settled'),completenessEl);
+  const percent = Math.round(r.settled / r.total * 100);
+  const scoreEl = node('strong', 'settled-count', `${r.settled}/${r.total}`);
+  const completenessEl = node('span', 'completeness-score', `${r.settled} of ${r.total} settled | ${percent}%`);
+  completenessEl.id = 'completeness-score';
+  meter.append(scoreEl, node('span', '', 'decisions settled'), completenessEl);
   banner.append(gate,summary,meter);host.append(banner);
   const decisions=node('div','decision-strip');
   for(const field of r.brief.fields){const settled=field.status==='settled';decisions.append(node('span',settled?'decision settled':'decision unresolved',`${settled?'✓':'○'} ${labels[field.slot]??field.slot}`));}
-  host.append(decisions,node('p','gate-note','Formula: Verified required weight / total required weight × 100. Unresolved conflicts or missing P0 decisions force BLOCKED regardless of score. Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.'));
+  host.append(decisions,node('p','gate-note','Formula: Settled required decisions / total required decisions × 100. Unresolved conflicts or missing P0 decisions force BLOCKED regardless of score. Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.'));
   if(r.blockers.length)host.append(detail(`View ${r.blockers.length} blockers`,r.blockers.map(id=>{const d=r.diagnostics.find(d=>d.id===id);return labels[id]??(d?.quote?`Human read needed: “${d.quote.text}” [${d.quote.start}, ${d.quote.end})`:id);})));
 }
 
-export function renderReview(r:Analysis,select:(start:number,end:number)=>void,onRead?:(id:string,read:boolean)=>void,provenance?:ExtractionProvenance,onHighlightFinding?:(id:string)=>void):void{
+export function renderReview(r:Analysis,select:(start:number,end:number,sourceId?:string)=>void,onRead?:(id:string,read:boolean)=>void,provenance?:ExtractionProvenance,onHighlightFinding?:(id:string)=>void):void{
   const host=get('#panel-review');host.replaceChildren();
   const conflictedIds=new Set(r.conflicts.flatMap(conflict=>conflict.evidence.map(item=>item.diagnosticId)));
   const heading=node('div','panel-heading');heading.append(node('h3','','What the request tells us'),node('span','panel-subtitle',`${r.diagnostics.filter(d=>d.status==='ok'&&!conflictedIds.has(d.id)).length} confirmed · ${conflictedIds.size} verified in conflict · ${r.diagnostics.filter(d=>d.status==='warning').length} unclear · ${r.diagnostics.filter(d=>d.status==='error').length} missing`));host.append(heading);
@@ -84,21 +74,26 @@ export function renderReview(r:Analysis,select:(start:number,end:number)=>void,o
     card.append(node('h4','',`${labels[conflict.slot]??conflict.slot} conflict`),node('p','missing-description','Verified wording points to competing values. No decision is selected; this field remains To be confirmed.'));
     for(const evidence of conflict.evidence){
       card.append(node('blockquote','source-quote',`“${evidence.quote.text}”`));
-      const position=node('button','position-button',`[${evidence.quote.start}, ${evidence.quote.end}) ↗`);position.type='button';position.addEventListener('click',()=>{select(evidence.quote.start,evidence.quote.end);onHighlightFinding?.(evidence.diagnosticId);});card.append(position);
+      const position=node('button','position-button',`[${evidence.quote.start}, ${evidence.quote.end}) ↗`);position.type='button';position.addEventListener('click',()=>{select(evidence.quote.start,evidence.quote.end,evidence.sourceId);onHighlightFinding?.(evidence.diagnosticId);});card.append(position);
     }
     host.append(card);
   }
-  const verified=verifiedDiagnostics(r.source,r.diagnostics);
+  const verified=r.diagnostics.filter(d=>{
+    const source=evidenceSource(r,d.sourceId);
+    return source?.eligibility==='accepted'&&verifiedDiagnostics(source.text,[d]).length===1;
+  });
   const filters=node('div','review-filters');filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter findings');
   const count=node('p','brief-note');count.id='filter-result-count';count.setAttribute('role','status');
   const list=node('div');list.id='finding-list';
   const rows=verified.map(d=>{
-    const row=diagnosticRow(d,r.source,(start,end)=>{
-      select(start,end);
+    const source=evidenceSource(r,d.sourceId);
+    const row=diagnosticRow(d,source?.text??r.source,(start,end)=>{
+      select(start,end,d.sourceId);
       rows.forEach(item=>item.row.classList?.remove('active-finding'));
       row.classList?.add('active-finding');
       onHighlightFinding?.(d.id);
-    },onRead,pdfPages,conflictedIds.has(d.id));
+    },onRead,source?.pages??(!d.sourceId||d.sourceId==='src:request:1'?pdfPages:undefined),conflictedIds.has(d.id));
+    if(source?.filename)row.prepend(node('p','brief-note',source.filename));
     return {d,row};
   });
   const options:[ReviewFilter,string][]=[['all','All'],['ok','Confirmed'],['warning','Unclear'],['error','Missing']];
@@ -162,7 +157,7 @@ function downloadJson(r:Analysis,feedback:HTMLElement,provenance?:ExtractionProv
 }
 function renderBrief(
   r:Analysis,
-  select:(start:number,end:number)=>void,
+  select:(start:number,end:number,sourceId?:string)=>void,
   preserve:boolean,
   provenance?:ExtractionProvenance,
   decisionHistory:readonly DecisionRecord[]=[],
@@ -200,7 +195,7 @@ export function renderScopeChangesPanel(
   history:readonly SessionRevision[],
   transitionIndex:number,
   onSelectTransition:(index:number)=>void,
-  select:(start:number,end:number)=>void,
+  select:(start:number,end:number,sourceId?:string)=>void,
   decisionHistory:readonly DecisionRecord[]=[],
 ):void{
   const changes=document.querySelector<HTMLElement>('#panel-changes');
@@ -208,7 +203,7 @@ export function renderScopeChangesPanel(
 }
 export function renderResults(
   r:Analysis,
-  select:(start:number,end:number)=>void,
+  select:(start:number,end:number,sourceId?:string)=>void,
   onRead?:(id:string,read:boolean)=>void,
   preserveDraft=false,
   provenance?:ExtractionProvenance,

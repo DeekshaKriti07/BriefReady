@@ -5,7 +5,7 @@ import {
   JsonExportSchema,
 } from '../contract/schemas';
 import type { Analysis, DecisionRecord, ExtractionProvenance, JsonExport } from '../contract/schemas';
-import { tryAssertEvidence } from '../engine/evidence-guard';
+import { verifiedFieldEvidence } from './workspace-model';
 import type { SessionRevision } from '../history/session-history';
 const labels:Record<string,string>={deliverable:'Deliverable',pages:'Pages',features:'Features',contentOwner:'Content owner',deadline:'Deadline',done:'Definition of done',budget:'Budget stated'};
 export interface ReviewedDraftSnapshot {
@@ -33,7 +33,7 @@ function formatReviewedSections(
  const byId=new Map(r.diagnostics.map(d=>[d.id,d]));
  const gateText=r.gate==='READY'?'READY FOR REVIEW':'BLOCKED';
  const scoreText=r.completenessScore!==undefined?` · completenessScore: ${r.completenessScore}/100 (verified required weight / total required weight × 100)`:'';
- const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled${scoreText}`;
+ const statusLine=`${gateText} — ${r.settled} of ${r.total} required decisions settled | ${Math.round(r.settled/r.total*100)}%${scoreText}`;
  const limitationLine='Readiness is guidance, not project approval, cost estimate, feasibility certification, or sign-off.';
  const draftBySlot=new Map((draft?.fields??[]).map(f=>[f.slot,f]));
  const briefLines=r.brief.fields.map(f=>{
@@ -43,10 +43,9 @@ function formatReviewedSections(
    return `${label}: ${manual.value.trim()||'To be confirmed'} [Filled by you — not verified evidence]`;
   }
   if(f.status==='settled'){
-   const src={id:'src:active',text:r.source,eligibility:'accepted' as const};
-   const verified=f.evidenceIds.map(id=>byId.get(id)?.quote).filter((q):q is NonNullable<typeof q>=>Boolean(q&&tryAssertEvidence(src,{sourceId:src.id,quote:q})));
+   const verified=verifiedFieldEvidence(r,f.slot,f.evidenceIds);
    if(!verified.length)return `${label}: To be confirmed`;
-   const loc=verified.map(q=>`“${q.text}” [${q.start}, ${q.end})`).join(', ');
+   const loc=verified.map(d=>`“${d.quote!.text}” [${d.quote!.start}, ${d.quote!.end})${d.sourceId?` from ${d.sourceId}`:""}`).join(', ');
    return `${label}: ${f.value} [Verified${loc?`: ${loc}`:''}]`;
   }
   return `${label}: To be confirmed`;
@@ -147,8 +146,13 @@ export function buildBriefText(r:Analysis):string{
 }
 /** Explicitly exports the same top five shown initially, without answering them. */
 export function formatQuestions(r:Analysis,format:'chat'|'markdown'|'text'):string{
- const lines=r.questions.slice(0,5).map((q,i)=>`${i+1}. ${q.text}`).join('\n');
+ const items=r.questions.slice(0,5).map((q,i)=>`${i+1}. ${q.text}`);
+ const lines=items.join('\n');
  if(!lines)return 'No unanswered configured decision questions. Review any human-read blockers separately.';
+ if(format==='chat'&&r.packId==='website'&&r.brief.fields.some(f=>f.slot==='deliverable'&&f.status==='settled'&&f.value.toLowerCase()==='website')){
+  const chatItems = items.map(item => item.replace(/^(\d+)\./, '$1)').replace('How will we both know it is finished?', "How will we both know it's finished?"));
+  return `Hi! Before I start on your website, a few quick questions: ${chatItems.join(' ')}`;
+ }
  return (format==='chat'?'To clarify your request:\n\n':format==='markdown'?'## Clarification questions\n\n':'')+lines;
 }
 /** Builds a deterministic, Zod-validated export from the original verified analysis and optional provenance. */
@@ -159,7 +163,7 @@ export function buildJsonExport(
 ):JsonExport{
  const validated=AnalysisSchema.parse(r);
  const parsedProvenance=provenance?ExtractionProvenanceSchema.parse(provenance):undefined;
- const sourceProvenance=parsedProvenance?.format==='pdf'&&parsedProvenance.pdf?{
+ const sourceProvenance=parsedProvenance?.format==='pdf'&&parsedProvenance.pdf&&!validated.diagnostics.some(d=>d.sourceId&&d.sourceId!=='src:request:1')?{
   format:'pdf' as const,
   pageCount:parsedProvenance.pdf.pageCount,
   pages:parsedProvenance.pdf.pages,

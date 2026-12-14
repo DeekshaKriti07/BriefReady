@@ -3,7 +3,7 @@ import type { Remote } from 'comlink';
 import type { Analysis, AnalyzeOptions } from '../engine/analyze';
 import type { WorkerAPI } from './worker';
 import { PatchInputSchema, ReviewInputSchema } from '../contract/schemas';
-import type { PatchInput, PatchOutput } from '../contract/schemas';
+import type { PatchInput, PatchOutput, SourceRecord } from '../contract/schemas';
 import { WorkerTimeoutError,WorkerWatchdog } from './watchdog';
 
 export async function retryWorkerReady(ping:()=>Promise<boolean>):Promise<boolean>{
@@ -26,13 +26,13 @@ export class EngineClient {
     });
   }
   ready():Promise<boolean>{return retryWorkerReady(()=>this.watchdog.run(api=>api.ping()));}
-  analyze(source:string,options:AnalyzeOptions={},readByYouIds:string[]=[]):Promise<Analysis>{
+  analyze(source:string,options:AnalyzeOptions={},readByYouIds:string[]=[],sources:SourceRecord[]=[]):Promise<Analysis>{
     const request=ReviewInputSchema.parse({source,options,readByYouIds});
-    return this.watchdog.run(api=>api.analyze(request.source,request.options,request.readByYouIds));
+    return this.watchdog.run(api=>api.analyze(request.source,request.options,request.readByYouIds,sources));
   }
-  patch(input:PatchInput):Promise<PatchOutput>{
+  patch(input:PatchInput,sources:SourceRecord[]=[]):Promise<PatchOutput>{
     const request=PatchInputSchema.parse(input);
-    return this.watchdog.run(api=>api.patch(request));
+    return this.watchdog.run(api=>api.patch(request,sources));
   }
   dispose():void{this.watchdog.dispose();}
 }

@@ -4,7 +4,7 @@ import { test, expect } from './fixtures';
 
 const CONFLICT_TEXT = 'Build a modern website. 5 pages. 8 pages.';
 
-test('F1 complete end-to-end journey: demo, two-way sync, inbox review, conflict ledger, reply revisions, exports, and persistence', async ({ page }) => {
+test('F1 complete end-to-end journey: demo, two-way sync, inbox review, conflict ledger, reply revisions, exports, and reload reset', async ({ page }) => {
   test.setTimeout(90000);
   await page.goto('/workspace');
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
@@ -107,12 +107,10 @@ test('F1 complete end-to-end journey: demo, two-way sync, inbox review, conflict
   expect(Array.isArray(jsonContent.decisionHistory)).toBe(true);
   expect(jsonContent.decisionHistory.length).toBeGreaterThanOrEqual(3);
 
-  // 7. Reload persistence & Clear saved data
+  // 7. Reload discards the session
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-worker-ready', 'true');
-  await expect(page.locator('.cm-content')).toContainText('Build a modern website');
-  page.once('dialog', dialog => dialog.accept());
-  await page.locator('#clear-saved-data').click();
+  await expect(page.locator('#results')).toBeHidden();
   const storedAfterClear = await page.evaluate(() => localStorage.getItem('briefready:session:v1'));
   expect(storedAfterClear).toBeNull();
 });

@@ -2,6 +2,8 @@ import { clearStructuredDraft } from './structured-brief';
 import { createEvidenceInbox } from './evidence-inbox';
 import { activeDecisionForConflict, applyDecisionHistory, reviewDecision } from '../decisions/review';
 import { appendDecision, appendReply, startHistory, type SessionRevision } from '../history/session-history';
+import { fieldDiff } from '../patch/diff';
+import { validateInput } from '../worker-bridge/input';
 import { EngineClient } from '../worker-bridge/client';
 import type { Analysis, AnalyzeOptions, DecisionRecord, ExtractionProvenance, PatchInput, PatchOutput, SourceRecord } from '../contract/schemas';
 import { extractFile } from '../extract/extract';
@@ -17,7 +19,6 @@ import {
   provenanceOnPatch,
 } from './provenance';
 import { renderResults, renderPatchSummary, renderScopeChangesPanel } from './results';
-import { clearSavedSession, loadSavedSession, saveSession } from './storage';
 
 const GUIDED_DEMO_TEXT =
   'Build a modern website quickly.\n5 pages: home, about, services, contact, blog.\nFeatures: contact form, blog.\nNeed by 20 Dec.\nBudget is 50000 rupees.';
@@ -42,7 +43,6 @@ export function startApp(shell: string): void {
   let decisionHistory: DecisionRecord[] = [];
   let acceptedSources: SourceRecord[] = [];
   let onboardingDismissed = false;
-  let isDemo = false;
   let busy = false;
   let revision = 0;
   let internalEdit = false;
@@ -66,20 +66,6 @@ export function startApp(shell: string): void {
     reopenOnboarding.hidden = !onboardingDismissed;
   };
 
-  const persist = () => {
-    saveSession({
-      version: 1,
-      sourceText: editor.text(),
-      options: optionsFromUI(),
-      ...(session ? { baseAnalysis: session.baseAnalysis, analysis: session.analysis } : {}),
-      decisionHistory,
-      sessionHistory,
-      transitionIndex,
-      acceptedSources,
-      onboardingDismissed,
-      isDemo,
-    });
-  };
 
   const fresh = () => Boolean(session && session.revision === revision);
 
@@ -103,6 +89,7 @@ export function startApp(shell: string): void {
     window.dispatchEvent(new Event('briefready:sourcechanged'));
     if (session) {
       get('#stale-note').hidden = false;
+      get('#results').hidden = true;
       editor.mark([]);
     }
     document.querySelectorAll<HTMLInputElement>('.read-ack input, input[name^="decision-"]').forEach(input => {
@@ -116,11 +103,9 @@ export function startApp(shell: string): void {
 
   const onManualSourceEdit = () => {
     if (internalEdit) return;
-    isDemo = false;
     demoBanner.hidden = true;
     currentProvenance = provenanceOnManualEdit();
     markResultsStale();
-    persist();
   };
 
   const setEditorProgrammatically = (text: string) => {
@@ -151,34 +136,45 @@ export function startApp(shell: string): void {
     },
   );
 
-  const inbox = createEvidenceInbox(entry => {
+  const inbox = createEvidenceInbox((entry, attach) => {
     if (busy || !entry.extraction) return false;
-    isDemo = false;
     demoBanner.hidden = true;
-    setEditorProgrammatically(entry.text);
-    currentProvenance = entry.text === entry.extraction.text ? provenanceFromExtraction({ ...entry.extraction, humanReviewed: true }, editor.text()) : undefined;
+    if (!attach) {
+      setEditorProgrammatically(entry.text);
+      currentProvenance = entry.text === entry.extraction.text ? provenanceFromExtraction({ ...entry.extraction, humanReviewed: true }, editor.text()) : undefined;
+    }
     acceptedSources = [
-      ...acceptedSources.filter(s => s.id !== `src:${entry.id}`),
+      ...acceptedSources.filter(s => s.id !== `src:${entry.sourceKey}`),
       {
-        id: `src:${entry.id}`,
+        id: `src:${entry.sourceKey}`,
         role: 'attachment',
         filename: entry.filename,
         format: entry.extraction.format,
         eligibility: 'accepted',
         text: entry.text,
         revisionIntroduced: Math.max(1, sessionHistory.length + 1),
-        ...(entry.extraction.metadata.pages ? { pages: entry.extraction.metadata.pages } : {}),
+        ...(entry.text === entry.extraction.text && entry.extraction.metadata.pages ? { pages: entry.extraction.metadata.pages } : {}),
       },
     ];
+    if (!attach) acceptedSources = acceptedSources.filter(s => s.id !== `src:${entry.sourceKey}`);
     markResultsStale();
     editor.focus();
-    get('#live-status').textContent = 'Reviewed file text loaded. Clarify request to analyse; corrections do not retain original-file offsets.';
-    persist();
+    get('#live-status').textContent = attach ? 'Reviewed attachment added. Clarify to check it alongside the request.' : 'Reviewed file text loaded. Clarify request to analyse.';
     return true;
+  }, id => {
+    const remaining = acceptedSources.filter(source => source.id !== `src:${id}`);
+    if (remaining.length === acceptedSources.length) return;
+    acceptedSources = remaining;
+    markResultsStale();
   });
 
   get('#clear-inbox').addEventListener('click', () => {
-    if (!busy) inbox.clear();
+    if (busy) return;
+    inbox.clear();
+    if (acceptedSources.some(source => source.role === 'attachment')) {
+      acceptedSources = acceptedSources.filter(source => source.role !== 'attachment');
+      markResultsStale();
+    }
   });
 
   const optionsFromUI = (): AnalyzeOptions => {
@@ -189,6 +185,11 @@ export function startApp(shell: string): void {
       declaredContentOwner: get<HTMLInputElement>('#declared-owner').checked,
       referenceDate: get<HTMLInputElement>('#reference-date').value || undefined,
     };
+  };
+
+  const analysisSources = (primary: SourceRecord, sources = acceptedSources) => {
+    const attachments = sources.filter(source => source.role === 'attachment');
+    return attachments.length ? [primary, ...attachments] : [];
   };
 
   const setBusy = (value: boolean) => {
@@ -216,15 +217,38 @@ export function startApp(shell: string): void {
     refreshReply();
   };
 
-  const selectRange = (start: number, end: number) => {
-    if (session && fresh()) editor.select(start, end);
-    else get('#live-status').textContent = 'Source changed. Clarify again before selecting evidence.';
+  const selectRange = (start: number, end: number, sourceId?: string) => {
+    if (!session || !fresh()) {
+      get('#live-status').textContent = 'Source changed. Clarify again before selecting evidence.';
+      return;
+    }
+    if (!sourceId || sourceId === 'src:request:1') {
+      editor.select(start, end);
+      return;
+    }
+    const source = session.analysis.sources?.find(item => item.id === sourceId);
+    if (!source) return;
+    const dialog = document.createElement('dialog');
+    const title = document.createElement('h3');
+    title.textContent = source.filename ?? source.role;
+    const content = document.createElement('textarea');
+    content.value = source.text;
+    content.readOnly = true;
+    content.setAttribute('aria-label', 'Reviewed source text');
+    const close = document.createElement('button');
+    close.textContent = 'Close';
+    close.onclick = () => dialog.close();
+    dialog.append(title, content, close);
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    document.body.append(dialog);
+    dialog.showModal();
+    content.focus();
+    content.setSelectionRange(start,end);
   };
 
   const handleSelectTransition = (nextIndex: number) => {
     transitionIndex = nextIndex;
     renderScopeChangesPanel(sessionHistory, transitionIndex, handleSelectTransition, selectRange, decisionHistory);
-    persist();
   };
 
   const recordDecision = (conflictId: string, selectedDiagnosticId?: string, rationale?: string) => {
@@ -242,7 +266,6 @@ export function startApp(shell: string): void {
       }
       session = { ...session, analysis: next.analysis };
       render(true);
-      persist();
       const active = activeDecisionForConflict(next.analysis, decisionHistory, conflictId);
       announce(next.analysis, active ? 'Conflict decision recorded.' : 'Conflict decision cleared.');
     } catch (error) {
@@ -253,7 +276,7 @@ export function startApp(shell: string): void {
   const render = (preserveDraft = false) => {
     if (!session) return;
     const conflictIds = new Set(session.analysis.conflicts.flatMap(c => c.evidence.map(e => e.diagnosticId)));
-    editor.mark(session.analysis.diagnostics, conflictIds);
+    editor.mark(session.analysis.diagnostics.filter(d => !d.sourceId || d.sourceId === 'src:request:1'), conflictIds);
     renderResults(
       session.analysis,
       selectRange,
@@ -276,10 +299,10 @@ export function startApp(shell: string): void {
     get('#live-status').textContent = `${prefix} ${r.diagnostics.length} diagnostics. ${r.settled} of ${r.total} decisions settled. ${r.gate === 'READY' ? 'READY FOR REVIEW' : 'BLOCKED'}.`;
   };
 
-  const showError = (selector: string, error: unknown) => {
+  const showError = (selector: string, error: unknown, canRetryWorker = false) => {
     get(selector).hidden = false;
     get(selector).textContent = error instanceof Error ? error.message : 'The local check failed. Please try again.';
-    if (selector === '#error') retryWorker.hidden = false;
+    if (selector === '#error') retryWorker.hidden = !canRetryWorker;
   };
 
   const bootWorker = () => {
@@ -300,10 +323,10 @@ export function startApp(shell: string): void {
         .catch(error => {
           button.disabled = false;
           document.body.dataset.workerReady = 'false';
-          showError('#error', error);
+          showError('#error', error, true);
         });
     } catch {
-      showError('#error', new Error('The local worker could not start. Enable browser Web Worker support and reload.'));
+      showError('#error', new Error('The local worker could not start. Enable browser Web Worker support and reload.'), true);
       button.disabled = true;
     }
   };
@@ -363,19 +386,16 @@ export function startApp(shell: string): void {
   get('#dismiss-onboarding').addEventListener('click', () => {
     onboardingDismissed = true;
     syncOnboarding();
-    persist();
     reopenOnboarding.focus();
   });
   reopenOnboarding.addEventListener('click', () => {
     onboardingDismissed = false;
     syncOnboarding();
-    persist();
     get('#dismiss-onboarding').focus();
   });
 
   get('#load-demo').addEventListener('click', () => {
     if (busy) return;
-    isDemo = true;
     demoBanner.hidden = false;
     currentProvenance = provenanceOnClear();
     setEditorProgrammatically(GUIDED_DEMO_TEXT);
@@ -392,12 +412,12 @@ export function startApp(shell: string): void {
     transitionIndex = 0;
     decisionHistory = [];
     acceptedSources = [];
-    isDemo = false;
     demoBanner.hidden = true;
     currentProvenance = provenanceOnClear();
     setEditorProgrammatically('');
     session = undefined;
     get('#results').hidden = true;
+    get('#stale-note').hidden = true;
     get('#error').hidden = true;
     retryWorker.hidden = true;
     get('#reply-error').hidden = true;
@@ -416,23 +436,12 @@ export function startApp(shell: string): void {
     if (busy) return;
     resetWorkspace();
     get('#live-status').textContent = 'Workspace cleared. Nothing was stored.';
-    persist();
   });
 
-  get('#clear-saved-data').addEventListener('click', () => {
-    if (busy) return;
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (!window.confirm('Clear all saved BriefReady session data from this browser?')) return;
-    }
-    clearSavedSession();
-    resetWorkspace();
-    get('#live-status').textContent = 'Saved browser data cleared.';
-  });
 
   for (const id of ['project-type', 'declared-owner', 'reference-date']) {
     get(`#${id}`).addEventListener('change', () => {
       markResultsStale();
-      persist();
     });
   }
   for (const control of [reply, replyClient, replyOwner]) control.addEventListener('input', refreshReply);
@@ -447,6 +456,12 @@ export function startApp(shell: string): void {
     if (!engine || busy) return;
     const version = revision;
     const source = editor.text();
+    try {
+      validateInput(source);
+    } catch (error) {
+      showError('#error', error);
+      return;
+    }
     const options = optionsFromUI();
     const runProvenance = provenanceOnAnalyze(currentProvenance, source);
     const readIds = session?.analysis.source === source ? session.readIds : [];
@@ -455,11 +470,6 @@ export function startApp(shell: string): void {
     get('#error').hidden = true;
     get('#live-status').textContent = 'Checking source wording in the local worker…';
     try {
-      const r = await engine.analyze(source, options, readIds);
-      if (version !== revision) {
-        get('#live-status').textContent = 'The input changed while reading. Clarify again for current results.';
-        return;
-      }
       const typedSource: SourceRecord = {
         id: 'src:request:1',
         role: 'request',
@@ -469,14 +479,45 @@ export function startApp(shell: string): void {
         revisionIntroduced: 1,
         ...(currentProvenance?.pdf?.pages ? { pages: currentProvenance.pdf.pages } : {}),
       };
-      acceptedSources = [typedSource, ...acceptedSources.filter(s => s.role !== 'request')];
-      const enriched: Analysis = { ...r, sources: acceptedSources };
-      sessionHistory = startHistory(enriched);
-      transitionIndex = 0;
-      decisionHistory = [];
+      const sources = analysisSources(typedSource);
+      const r = await engine.analyze(source, options, readIds, sources);
+      if (version !== revision) {
+        get('#live-status').textContent = 'The input changed while reading. Clarify again for current results.';
+        return;
+      }
+      const sameEvidence = session?.analysis.source === source &&
+        session.options.pack === options.pack &&
+        session.options.declaredProjectType === options.declaredProjectType &&
+        Boolean(session.options.declaredContentOwner) === Boolean(options.declaredContentOwner) &&
+        session.options.referenceDate === options.referenceDate &&
+        JSON.stringify(analysisSources(typedSource, session.analysis.sources ?? [])) === JSON.stringify(sources);
+      acceptedSources = [typedSource, ...acceptedSources.filter(s => s.role === 'attachment' || (sameEvidence && s.role === 'reply'))];
+      const enriched: Analysis = { ...r, sources: r.sources ?? acceptedSources };
+      const effective = sameEvidence ? applyDecisionHistory(enriched, decisionHistory) : enriched;
+      if (!sameEvidence || !sessionHistory.length) {
+        if (decisionHistory.length) {
+          // Append a clear record so historical choices cannot reactivate against changed evidence.
+          const active = new Map(decisionHistory.map(record => [record.conflictId, record]));
+          let next = decisionHistory.at(-1)!.revision;
+          for (const record of active.values()) {
+            if (record.status !== 'selected') continue;
+            const revision = ++next;
+            decisionHistory = [...decisionHistory, {
+              id: `${record.conflictId}:rev-${revision}`, conflictId: record.conflictId,
+              slot: record.slot, sourceId: record.sourceId, revision, previousId: record.id,
+              status: 'cleared', decidedBy: 'system', reviewedByUser: true,
+              timestamp: new Date().toISOString(), rationale: 'Evidence or analysis options changed.',
+            }];
+          }
+        }
+        sessionHistory = sessionHistory.length
+          ? [...sessionHistory, {version: sessionHistory.at(-1)!.version + 1, kind: 'analysis', analysis: enriched}]
+          : startHistory(enriched);
+        transitionIndex = Math.max(0, sessionHistory.length - 2);
+      }
       session = {
         baseAnalysis: enriched,
-        analysis: enriched,
+        analysis: effective,
         options,
         readIds: r.diagnostics.filter(d => d.ruleId === 'BR-000' && d.readByYou).map(d => d.id),
         revision,
@@ -485,10 +526,9 @@ export function startApp(shell: string): void {
       document.body.dataset.workerReady = 'true';
       get('#patch-summary').hidden = true;
       get('#reply-error').hidden = true;
-      render();
-      persist();
-      announce(enriched);
-      window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: enriched }));
+      render(Boolean(sameEvidence));
+      announce(effective);
+      window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: effective }));
       get('#results-title').focus({ preventScroll: true });
       get('#results').scrollIntoView({ behavior: 'instant', block: 'start' });
     } catch (error) {
@@ -516,14 +556,13 @@ export function startApp(shell: string): void {
     apply.textContent = 'Applying locally…';
     get('#reply-error').hidden = true;
     try {
-      const p: PatchOutput = await engine.patch(request);
+      const primary = acceptedSources.find(source => source.role === 'request');
+      const p: PatchOutput = await engine.patch(request, primary ? analysisSources(primary) : []);
       if (version !== revision) {
         get('#live-status').textContent = 'The request changed while applying the reply. No patch was committed; clarify again.';
         return;
       }
-      setEditorProgrammatically(p.source);
       const nextProvenance = provenanceOnPatch(baseline.provenance, baseline.analysis.source, p.source);
-      currentProvenance = nextProvenance;
       const replySource: SourceRecord = {
         id: `src:reply:${sessionHistory.length + 1}`,
         role: 'reply',
@@ -532,13 +571,26 @@ export function startApp(shell: string): void {
         text: request.reply,
         revisionIntroduced: sessionHistory.length + 1,
       };
-      acceptedSources = [...acceptedSources, replySource];
-      const enrichedBase: Analysis = { ...p.analysis, sources: acceptedSources };
-      const enrichedPatch: PatchOutput = { ...p, analysis: enrichedBase };
-      sessionHistory = appendReply(sessionHistory, enrichedPatch);
+      const updatedSources = [...acceptedSources, replySource];
+      const enrichedBase: Analysis = { ...p.analysis, sources: p.analysis.sources ? [...p.analysis.sources, ...updatedSources.filter(source => source.role === 'reply')] : updatedSources };
+      const effective = decisionHistory.length ? applyDecisionHistory(enrichedBase, decisionHistory) : enrichedBase;
+      const enrichedPatch: PatchOutput = {
+        ...p,
+        analysis: effective,
+        brief: effective.brief,
+        blockers: effective.blockers,
+        gate: effective.gate,
+        beforeSettled: baseline.analysis.settled,
+        afterSettled: effective.settled,
+        fieldChanges: fieldDiff(baseline.analysis, effective),
+      };
+      const nextHistory = appendReply(sessionHistory, enrichedPatch);
+      setEditorProgrammatically(p.source);
+      currentProvenance = nextProvenance;
+      acceptedSources = updatedSources;
+      sessionHistory = nextHistory;
       transitionIndex = Math.max(0, sessionHistory.length - 2);
       revision++;
-      const effective = decisionHistory.length ? applyDecisionHistory(enrichedBase, decisionHistory) : enrichedBase;
       session = {
         baseAnalysis: enrichedBase,
         analysis: effective,
@@ -553,7 +605,6 @@ export function startApp(shell: string): void {
       replyOwner.checked = false;
       render();
       renderPatchSummary(enrichedPatch);
-      persist();
       window.dispatchEvent(new CustomEvent('briefready:patch', { detail: { reply: request.reply, owner: Boolean(request.declareReplyContentOwner && p.options.declaredContentOwner) } }));
       window.dispatchEvent(new CustomEvent('briefready:analysis', { detail: effective }));
       announce(effective, 'Reply applied.');
@@ -575,13 +626,13 @@ export function startApp(shell: string): void {
     const readIds = read ? [...new Set([...baseline.readIds, id])] : baseline.readIds.filter(item => item !== id);
     setBusy(true);
     try {
-      const r = await engine.analyze(baseline.analysis.source, baseline.options, readIds);
+      const primary = acceptedSources.find(source => source.role === 'request');
+      const r = await engine.analyze(baseline.analysis.source, baseline.options, readIds, primary ? analysisSources(primary) : []);
       if (version !== revision) return;
-      const enriched = { ...r, sources: acceptedSources };
+      const enriched = { ...r, sources: r.sources ?? acceptedSources };
       const effective = decisionHistory.length ? applyDecisionHistory(enriched, decisionHistory) : enriched;
       session = { ...baseline, baseAnalysis: enriched, analysis: effective, readIds, provenance: provenanceOnAcknowledge(baseline.provenance) };
       render(true);
-      persist();
       const control = Array.from(document.querySelectorAll<HTMLInputElement>('.read-ack input')).find(input => input.dataset.diagnosticId === id);
       queueMicrotask(() => control?.focus({ preventScroll: true }));
       announce(effective, read ? 'Human read acknowledged.' : 'Human read acknowledgement removed.');
@@ -630,33 +681,6 @@ export function startApp(shell: string): void {
     });
   });
 
-  const saved = loadSavedSession();
-  if (saved) {
-    onboardingDismissed = saved.onboardingDismissed;
-    isDemo = saved.isDemo;
-    demoBanner.hidden = !isDemo;
-    acceptedSources = saved.acceptedSources;
-    decisionHistory = saved.decisionHistory;
-    sessionHistory = saved.sessionHistory;
-    transitionIndex = saved.transitionIndex;
-    projectType.value = saved.options.declaredProjectType ?? 'auto';
-    get<HTMLInputElement>('#declared-owner').checked = Boolean(saved.options.declaredContentOwner);
-    get<HTMLInputElement>('#reference-date').value = saved.options.referenceDate ?? '';
-    if (saved.sourceText) {
-      setEditorProgrammatically(saved.sourceText);
-      get('#char-count').textContent = `${saved.sourceText.length.toLocaleString('en-US')} / 50,000`;
-    }
-    if (saved.baseAnalysis && saved.analysis) {
-      session = {
-        baseAnalysis: saved.baseAnalysis,
-        analysis: saved.analysis,
-        options: saved.options,
-        readIds: saved.analysis.diagnostics.filter(d => d.ruleId === 'BR-000' && d.readByYou).map(d => d.id),
-        revision,
-      };
-      render();
-    }
-  }
   syncOnboarding();
 
   window.addEventListener('pagehide', () => {
